@@ -22,6 +22,8 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
   const [estado, acao, aEnviar] = useActionState(criarHorario, undefined);
   const [msg, setMsg] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
+  const [de, setDe] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  const [semanas, setSemanas] = useState(8);
 
   const executar = (fn: () => Promise<{ erro?: string } | undefined>) =>
     iniciar(async () => {
@@ -74,15 +76,30 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
         {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
       </form>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="text-xs text-gray-600">
+          A partir de
+          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={campo + ' block'} />
+        </label>
+        <label className="text-xs text-gray-600">
+          Semanas
+          <input
+            type="number"
+            min={1}
+            max={52}
+            value={semanas}
+            onChange={(e) => setSemanas(Number(e.target.value))}
+            className={campo + ' block w-20'}
+          />
+        </label>
         <button
-          disabled={ocupado}
-          onClick={() => executar(() => gerarSessoes(blocoId))}
+          disabled={ocupado || !de}
+          onClick={() => executar(() => gerarSessoes(blocoId, de, semanas))}
           className="rounded border border-indigo-600 text-indigo-700 px-3 py-1.5 text-sm hover:bg-indigo-50 disabled:opacity-50"
         >
-          Gerar sessões das próximas 8 semanas
+          Gerar sessões
         </button>
-        <span className="text-xs text-gray-500">Corre também automaticamente à segunda-feira.</span>
+        <span className="text-xs text-gray-500">Corre também automaticamente à segunda-feira (próximas 8 semanas).</span>
       </div>
 
       {msg && <p className="text-sm text-red-600">{msg}</p>}

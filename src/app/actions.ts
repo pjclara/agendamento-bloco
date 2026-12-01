@@ -165,9 +165,9 @@ export async function removerHorario(id: number) {
   return correr((uid) => dom.removerHorario(uid, id), ['/horarios']);
 }
 
-export async function gerarSessoes(blocoId: number) {
+export async function gerarSessoes(blocoId: number, inicio: string, semanas: number) {
   return correr(async (uid) => {
-    await dom.gerarSessoesDoBloco(uid, blocoId);
+    await dom.gerarSessoesDoBloco(uid, blocoId, inicio, semanas);
   }, ['/horarios', '/mapa']);
 }
 

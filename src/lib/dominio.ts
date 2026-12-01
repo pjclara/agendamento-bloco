@@ -383,10 +383,15 @@ export async function removerHorario(userId: number, id: number) {
  * Converte os modelos semanais ativos em sessões datadas, nas próximas semanas.
  * Idempotente; salta (e devolve) as sessões em conflito de equipa.
  */
-export async function gerarSessoes(semanas = 8): Promise<{ criadas: number; ignoradas: string[] }> {
-  const modelos = await db.select().from(modelosSessao).where(eq(modelosSessao.ativo, true));
-  const inicio = hoje();
-  const fim = somarDias(inicio, semanas * 7);
+export async function gerarSessoes(
+  o: { semanas?: number; inicio?: string; blocoId?: number } = {},
+): Promise<{ criadas: number; ignoradas: string[] }> {
+  const modelos = await db
+    .select()
+    .from(modelosSessao)
+    .where(and(eq(modelosSessao.ativo, true), o.blocoId ? eq(modelosSessao.blocoId, o.blocoId) : undefined));
+  const inicio = o.inicio ?? hoje();
+  const fim = somarDias(inicio, (o.semanas ?? 8) * 7);
   let criadas = 0;
   const ignoradas: string[] = [];
 
@@ -435,9 +440,18 @@ export async function gerarSessoes(semanas = 8): Promise<{ criadas: number; igno
 }
 
 /** Só a coordenação pode pedir a geração à mão. */
-export async function gerarSessoesDoBloco(userId: number, blocoId: number) {
+export async function gerarSessoesDoBloco(userId: number, blocoId: number, inicio: string, semanas: number) {
   await exige(userId, blocoId, ['coordenacao']);
-  return gerarSessoes(8);
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(inicio) || inicio < hoje()) {
+    throw new ErroNegocio('Indique uma data de início igual ou posterior a hoje.');
+  }
+
+  if (!Number.isInteger(semanas) || semanas < 1 || semanas > 52) {
+    throw new ErroNegocio('O número de semanas deve estar entre 1 e 52.');
+  }
+
+  return gerarSessoes({ inicio, semanas, blocoId });
 }
 
 export async function marcarAvisoLido(userId: number, avisoId: number) {

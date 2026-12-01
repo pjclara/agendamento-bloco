@@ -10,7 +10,7 @@ export async function GET(req: Request) {
     return new Response('Não autorizado', { status: 401 });
   }
 
-  const r = await gerarSessoes(8);
+  const r = await gerarSessoes();
 
   return Response.json(r);
 }
