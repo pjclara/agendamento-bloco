@@ -279,3 +279,7 @@ export async function renomearOpcao(_: Resultado, f: FormData): Promise<Resultad
 export async function apagarOpcao(id: number) {
   return comoAdmin(() => op.apagarOpcao(id));
 }
+
+export async function apagarBloco(id: number) {
+  return comoAdmin(() => bl.apagarBloco(id));
+}

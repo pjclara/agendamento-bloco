@@ -1,9 +1,10 @@
 'use client';
 
 import { useActionState } from 'react';
-import { criarBloco, editarBloco } from '@/app/actions';
+import { useState, useTransition } from 'react';
+import { apagarBloco, criarBloco, editarBloco } from '@/app/actions';
 
-type Bloco = { id: number; nome: string; instituicao: string };
+type Bloco = { id: number; nome: string; instituicao: string; propostas: number; sessoes: number; utilizadores: number; horarios: number };
 
 const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
 const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50';
@@ -34,6 +35,9 @@ function Novo() {
 
 function Linha({ b }: { b: Bloco }) {
   const [estado, acao, aEnviar] = useActionState(editarBloco, undefined);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aApagar, iniciar] = useTransition();
+  const vazio = b.propostas === 0 && b.sessoes === 0;
 
   return (
     <li className="rounded border border-gray-200 bg-white p-3">
@@ -50,7 +54,27 @@ function Linha({ b }: { b: Bloco }) {
         <button disabled={aEnviar} className={botao}>
           Guardar
         </button>
-        {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
+        <button
+          type="button"
+          disabled={aApagar}
+          className="text-sm text-red-600 hover:underline disabled:opacity-50"
+          onClick={() => {
+            if (
+              window.confirm(
+                `Apagar o bloco "${b.nome}"? Também sai ${b.utilizadores} acesso(s) de utilizadores e ${b.horarios} horário(s). Não se desfaz.`,
+              )
+            ) {
+              iniciar(async () => setErro((await apagarBloco(b.id))?.erro ?? null));
+            }
+          }}
+        >
+          Apagar
+        </button>
+        <span className="text-xs text-gray-500">
+          {b.propostas} propostas · {b.sessoes} sessões · {b.utilizadores} utilizadores
+          {!vazio && ' (só se apaga sem propostas nem sessões)'}
+        </span>
+        {(estado?.erro ?? erro) && <p className="w-full text-sm text-red-600">{estado?.erro ?? erro}</p>}
       </form>
     </li>
   );
