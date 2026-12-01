@@ -7,7 +7,7 @@ import { avisoLido, sair } from '@/app/actions';
 type Bloco = { id: number; nome: string; perfil: string };
 type Aviso = { id: number; doente: string; processo: string; intervencao: string; dataSessao: string; motivo: string };
 
-export default function Cabecalho({ blocos, avisos, nome }: { blocos: Bloco[]; avisos: Aviso[]; nome: string }) {
+export default function Cabecalho({ blocos, avisos, nome, admin }: { blocos: Bloco[]; avisos: Aviso[]; nome: string; admin: boolean }) {
   const caminho = usePathname();
   const params = useSearchParams();
   const atual = blocos.find((b) => String(b.id) === params.get('bloco')) ?? blocos[0];
@@ -30,10 +30,11 @@ export default function Cabecalho({ blocos, avisos, nome }: { blocos: Bloco[]; a
     <header className="bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex gap-1">
-          {aba('/lista', 'Lista de espera')}
-          {aba('/mapa', 'Mapa semanal')}
-          {aba('/propostas/nova', 'Nova proposta')}
+          {atual && aba('/lista', 'Lista de espera')}
+          {atual && aba('/mapa', 'Mapa semanal')}
+          {atual && aba('/propostas/nova', 'Nova proposta')}
           {geste && aba('/horarios', 'Horários')}
+          {admin && aba('/utilizadores', 'Utilizadores')}
         </nav>
 
         <div className="flex items-center gap-3 py-2">

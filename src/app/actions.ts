@@ -2,9 +2,10 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { exigeUtilizador, iniciarSessao, terminarSessao } from '@/lib/auth';
+import { exigeAdmin, exigeUtilizador, iniciarSessao, terminarSessao } from '@/lib/auth';
 import * as dom from '@/lib/dominio';
 import { ErroNegocio } from '@/lib/util';
+import * as ut from '@/lib/utilizadores';
 
 export type Resultado = { erro?: string } | undefined;
 
@@ -156,4 +157,56 @@ export async function gerarSessoes(blocoId: number) {
 
 export async function avisoLido(id: number) {
   return correr((uid) => dom.marcarAvisoLido(uid, id), ['/lista', '/mapa', '/horarios']);
+}
+
+/* ---------- Utilizadores (só administrador) ---------- */
+
+async function comoAdmin(op: (adminId: number) => Promise<void>): Promise<Resultado> {
+  const a = await exigeAdmin();
+
+  try {
+    await op(a.id);
+  } catch (e) {
+    if (e instanceof ErroNegocio) {
+      return { erro: e.message };
+    }
+
+    console.error(e);
+
+    return { erro: 'Erro inesperado. Tente novamente.' };
+  }
+
+  revalidatePath('/utilizadores');
+}
+
+export async function criarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin(async () => {
+    const id = await ut.criarUtilizador({ nome: texto(f, 'nome'), email: texto(f, 'email'), palavra: String(f.get('palavra') ?? '') });
+    const blocoId = inteiroOuNulo(f, 'bloco_id');
+    const perfil = texto(f, 'perfil');
+
+    if (blocoId && perfil) {
+      await ut.atribuirAcesso(0, id, blocoId, perfil);
+    }
+  });
+}
+
+export async function editarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin((adminId) =>
+    ut.editarUtilizador(adminId, {
+      id: inteiro(f, 'id'),
+      nome: texto(f, 'nome'),
+      email: texto(f, 'email'),
+      ativo: f.get('ativo') === 'on',
+      palavra: String(f.get('palavra') ?? ''),
+    }),
+  );
+}
+
+export async function atribuirAcesso(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin((adminId) => ut.atribuirAcesso(adminId, inteiro(f, 'user_id'), inteiro(f, 'bloco_id'), texto(f, 'perfil')));
+}
+
+export async function removerAcesso(userId: number, blocoId: number) {
+  return comoAdmin((adminId) => ut.removerAcesso(adminId, userId, blocoId));
 }

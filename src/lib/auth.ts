@@ -11,7 +11,7 @@ const DURACAO_S = 8 * 3600;
 
 const chave = () => new TextEncoder().encode(process.env.AUTH_SECRET);
 
-export type Utilizador = { id: number; nome: string; email: string };
+export type Utilizador = { id: number; nome: string; email: string; isAdmin: boolean };
 
 export async function iniciarSessao(email: string, palavraPasse: string): Promise<boolean> {
   const [u] = await db.select().from(users).where(and(eq(users.email, email.trim().toLowerCase()), eq(users.ativo, true)));
@@ -55,7 +55,7 @@ export async function utilizadorAtual(): Promise<Utilizador | null> {
   try {
     const { payload } = await jwtVerify(token, chave());
     const [u] = await db
-      .select({ id: users.id, nome: users.nome, email: users.email })
+      .select({ id: users.id, nome: users.nome, email: users.email, isAdmin: users.isAdmin })
       .from(users)
       .where(and(eq(users.id, Number(payload.uid)), eq(users.ativo, true)));
 
@@ -70,6 +70,17 @@ export async function exigeUtilizador(): Promise<Utilizador> {
 
   if (!u) {
     redirect('/login');
+  }
+
+  return u;
+}
+
+/** Só o administrador de utilizadores passa. */
+export async function exigeAdmin(): Promise<Utilizador> {
+  const u = await exigeUtilizador();
+
+  if (!u.isAdmin) {
+    redirect('/lista');
   }
 
   return u;

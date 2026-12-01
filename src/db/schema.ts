@@ -19,6 +19,7 @@ export const users = pgTable('users', {
   nome: text('nome').notNull(),
   passwordHash: text('password_hash').notNull(),
   ativo: boolean('ativo').notNull().default(true),
+  isAdmin: boolean('is_admin').notNull().default(false), // gere utilizadores, perfis e blocos
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 });
 

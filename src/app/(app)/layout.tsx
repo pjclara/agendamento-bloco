@@ -11,10 +11,10 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   return (
     <>
       <Suspense>
-        <Cabecalho blocos={blocos} avisos={avisos} nome={user.nome} />
+        <Cabecalho blocos={blocos} avisos={avisos} nome={user.nome} admin={user.isAdmin} />
       </Suspense>
       <main className="max-w-7xl mx-auto p-4 space-y-4">
-        {blocos.length === 0 ? (
+        {blocos.length === 0 && !user.isAdmin ? (
           <p className="text-gray-600">Ainda não tem acesso a nenhum bloco. Peça à coordenação para o atribuir.</p>
         ) : (
           children

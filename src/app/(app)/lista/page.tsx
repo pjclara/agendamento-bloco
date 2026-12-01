@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { podeMarcar } from '@/lib/acesso';
 import { listaEspera } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
@@ -12,9 +13,13 @@ const COR: Record<string, string> = {
 };
 
 export default async function ListaEspera({ searchParams }: { searchParams: Promise<{ bloco?: string }> }) {
-  const { bloco } = await contexto((await searchParams).bloco);
+  const { bloco, user } = await contexto((await searchParams).bloco);
 
   if (!bloco) {
+    if (user.isAdmin) {
+      redirect('/utilizadores');
+    }
+
     return null;
   }
 
