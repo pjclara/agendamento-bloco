@@ -1,0 +1,403 @@
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { db, type Tx } from '@/db';
+import {
+  agendamentos,
+  avisos,
+  doentes,
+  modelosSessao,
+  propostaEventos,
+  propostas,
+  sessoes,
+} from '@/db/schema';
+import { exige } from './acesso';
+import { descreve, equipaIds, procurarModelos, procurarSessoes } from './conflitos';
+import { ErroNegocio, diaSemanaIso, hoje, minutosEntre, somarDias } from './util';
+
+export const ORIGENS = ['SIGIC', 'MEDIS', 'Consulta externa', 'Urgência', 'Outra'];
+
+async function evento(tx: Tx, propostaId: number, de: string | null, para: string, userId: number, nota?: string) {
+  await tx.insert(propostaEventos).values({ propostaId, estadoDe: de, estadoPara: para, userId, nota });
+}
+
+/* ---------- Propostas ---------- */
+
+export type NovaProposta = {
+  nome: string;
+  numeroProcesso: string;
+  blocoId: number;
+  origem: string;
+  patologia: string;
+  intervencao: string;
+  regime: 'ambulatorio' | 'internado';
+  prioridadeId: number;
+  duracaoEstimadaMin: number | null;
+};
+
+/** Registo na consulta: cria (ou reaproveita) o doente e inscreve em lista. */
+export async function criarProposta(userId: number, d: NovaProposta): Promise<void> {
+  await exige(userId, d.blocoId, ['cirurgiao', 'coordenacao']);
+
+  if (!ORIGENS.includes(d.origem)) {
+    throw new ErroNegocio('Origem inválida.');
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.insert(doentes).values({ nome: d.nome, numeroProcesso: d.numeroProcesso }).onConflictDoNothing();
+    const [doente] = await tx.select().from(doentes).where(eq(doentes.numeroProcesso, d.numeroProcesso));
+
+    const [p] = await tx
+      .insert(propostas)
+      .values({
+        doenteId: doente.id,
+        cirurgiaoId: userId,
+        blocoId: d.blocoId,
+        dataConsulta: hoje(),
+        dataInscricao: hoje(),
+        origem: d.origem,
+        patologia: d.patologia,
+        intervencao: d.intervencao,
+        regime: d.regime,
+        prioridadeId: d.prioridadeId,
+        duracaoEstimadaMin: d.duracaoEstimadaMin,
+        estado: 'em_lista',
+      })
+      .returning({ id: propostas.id });
+
+    await evento(tx, p.id, null, 'em_lista', userId, 'Proposta registada na consulta');
+  });
+}
+
+/* ---------- Marcações ---------- */
+
+async function carregarSessao(id: number) {
+  const [s] = await db.select().from(sessoes).where(eq(sessoes.id, id));
+
+  if (!s) {
+    throw new ErroNegocio('Sessão não encontrada.');
+  }
+
+  return s;
+}
+
+async function carregarAgendamento(id: number) {
+  const [a] = await db
+    .select({ ag: agendamentos, sessao: sessoes, proposta: propostas })
+    .from(agendamentos)
+    .innerJoin(sessoes, eq(sessoes.id, agendamentos.sessaoId))
+    .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
+    .where(eq(agendamentos.id, id));
+
+  if (!a) {
+    throw new ErroNegocio('Marcação não encontrada.');
+  }
+
+  return a;
+}
+
+/** Minutos já ocupados na sessão por marcações ativas (sem contar uma, se indicada). */
+async function minutosUsados(tx: Tx | typeof db, sessaoId: number, excepto?: number): Promise<number> {
+  const [r] = await tx
+    .select({ total: sql<number>`coalesce(sum(${agendamentos.duracaoMin}), 0)::int` })
+    .from(agendamentos)
+    .where(
+      and(
+        eq(agendamentos.sessaoId, sessaoId),
+        ne(agendamentos.estado, 'cancelado'),
+        excepto ? ne(agendamentos.id, excepto) : undefined,
+      ),
+    );
+
+  return r.total;
+}
+
+const ERRO_TEMPO = 'A sessão não está aberta ou não tem tempo livre suficiente.';
+
+/** O cirurgião marca um doente da lista numa sessão já existente. */
+export async function marcar(userId: number, sessaoId: number, propostaId: number, duracaoMin: number) {
+  const sessao = await carregarSessao(sessaoId);
+  await exige(userId, sessao.blocoId, ['cirurgiao', 'coordenacao']);
+
+  const [proposta] = await db.select().from(propostas).where(eq(propostas.id, propostaId));
+
+  if (!proposta || proposta.blocoId !== sessao.blocoId || proposta.estado !== 'em_lista') {
+    throw new ErroNegocio('A proposta não está em lista neste bloco.');
+  }
+
+  await db.transaction(async (tx) => {
+    const usado = await minutosUsados(tx, sessao.id);
+
+    if (sessao.estado !== 'aberta' || usado + duracaoMin > minutosEntre(sessao.inicio, sessao.fim)) {
+      throw new ErroNegocio(ERRO_TEMPO);
+    }
+
+    const [{ max }] = await tx
+      .select({ max: sql<number>`coalesce(max(${agendamentos.ordem}), 0)::int` })
+      .from(agendamentos)
+      .where(and(eq(agendamentos.sessaoId, sessao.id), ne(agendamentos.estado, 'cancelado')));
+
+    await tx.insert(agendamentos).values({
+      propostaId,
+      sessaoId: sessao.id,
+      ordem: max + 1,
+      duracaoMin,
+      marcadoPor: userId,
+    });
+
+    await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, propostaId));
+    await evento(tx, propostaId, 'em_lista', 'agendada', userId);
+  });
+}
+
+/** O cirurgião da marcação (ou a coordenação) pode alterá-la. */
+async function exigeAlteracao(userId: number, a: Awaited<ReturnType<typeof carregarAgendamento>>) {
+  const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao']);
+
+  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId) {
+    throw new ErroNegocio('Só o cirurgião da marcação a pode alterar.');
+  }
+
+  if (a.ag.estado === 'cancelado') {
+    throw new ErroNegocio('A marcação já foi cancelada.');
+  }
+}
+
+/** Muda a sessão ou a duração; volta a "marcado" e a secretária confirma de novo. */
+export async function mover(userId: number, agendamentoId: number, sessaoId: number, duracaoMin: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeAlteracao(userId, a);
+
+  const nova = await carregarSessao(sessaoId);
+
+  if (nova.blocoId !== a.sessao.blocoId) {
+    throw new ErroNegocio('Sessão de outro bloco.');
+  }
+
+  await db.transaction(async (tx) => {
+    const usado = await minutosUsados(tx, nova.id, a.ag.id);
+
+    if (nova.estado !== 'aberta' || usado + duracaoMin > minutosEntre(nova.inicio, nova.fim)) {
+      throw new ErroNegocio(ERRO_TEMPO);
+    }
+
+    let ordem = a.ag.ordem;
+
+    if (nova.id !== a.ag.sessaoId) {
+      const [{ max }] = await tx
+        .select({ max: sql<number>`coalesce(max(${agendamentos.ordem}), 0)::int` })
+        .from(agendamentos)
+        .where(and(eq(agendamentos.sessaoId, nova.id), ne(agendamentos.estado, 'cancelado')));
+      ordem = max + 1;
+    }
+
+    await tx
+      .update(agendamentos)
+      .set({ sessaoId: nova.id, duracaoMin, ordem, estado: 'marcado', decididoPor: null })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await evento(tx, a.proposta.id, 'agendada', 'agendada', userId, `Marcação alterada para a sessão de ${nova.data}`);
+  });
+}
+
+/** O cirurgião retira a marcação: o doente volta à lista, sem aviso à secretária. */
+export async function retirar(userId: number, agendamentoId: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeAlteracao(userId, a);
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(agendamentos)
+      .set({ estado: 'cancelado', motivoCancelamento: 'Retirada pelo cirurgião', decididoPor: null })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.update(propostas).set({ estado: 'em_lista' }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, 'agendada', 'em_lista', userId, 'Marcação retirada pelo cirurgião');
+  });
+}
+
+/** A secretária confirma. */
+export async function confirmar(userId: number, agendamentoId: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
+
+  if (a.ag.estado !== 'marcado') {
+    throw new ErroNegocio('Só se confirmam marcações no estado "marcado".');
+  }
+
+  await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId }).where(eq(agendamentos.id, a.ag.id));
+}
+
+/** A secretária cancela: o doente volta à lista e o cirurgião é avisado na app. */
+export async function cancelar(userId: number, agendamentoId: number, motivo: string) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
+
+  if (a.ag.estado === 'cancelado') {
+    throw new ErroNegocio('A marcação já foi cancelada.');
+  }
+
+  const [doente] = await db.select().from(doentes).where(eq(doentes.id, a.proposta.doenteId));
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(agendamentos)
+      .set({ estado: 'cancelado', motivoCancelamento: motivo, decididoPor: userId })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.update(propostas).set({ estado: 'em_lista' }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, 'agendada', 'em_lista', userId, `Marcação cancelada: ${motivo}`);
+
+    await tx.insert(avisos).values({
+      userId: a.proposta.cirurgiaoId,
+      tipo: 'marcacao_cancelada',
+      dados: {
+        agendamentoId: a.ag.id,
+        doente: doente.nome,
+        processo: doente.numeroProcesso,
+        intervencao: a.proposta.intervencao,
+        dataSessao: a.sessao.data,
+        motivo,
+      },
+    });
+  });
+}
+
+/* ---------- Sessões e horários (coordenação) ---------- */
+
+export type DadosSessao = {
+  blocoId: number;
+  data: string;
+  inicio: string;
+  fim: string;
+  cirurgiaoId: number;
+  ajudanteId: number | null;
+  anestesistaId: number | null;
+};
+
+export async function criarSessaoAvulsa(userId: number, d: DadosSessao) {
+  await exige(userId, d.blocoId, ['coordenacao']);
+
+  if (d.fim <= d.inicio) {
+    throw new ErroNegocio('A hora de fim tem de ser depois da de início.');
+  }
+
+  const conflitos = await procurarSessoes({ data: d.data, inicio: d.inicio, fim: d.fim, ids: equipaIds(d) });
+
+  if (conflitos.length > 0) {
+    throw new ErroNegocio(`Há alguém da equipa em sessão sobreposta: ${descreve(conflitos)}.`);
+  }
+
+  await db.insert(sessoes).values({ ...d, origem: 'avulsa', estado: 'aberta' });
+}
+
+export async function alterarEstadoSessao(userId: number, sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
+  const s = await carregarSessao(sessaoId);
+  await exige(userId, s.blocoId, ['coordenacao']);
+  await db.update(sessoes).set({ estado }).where(eq(sessoes.id, sessaoId));
+}
+
+export async function criarHorario(userId: number, d: Omit<DadosSessao, 'data'> & { diaSemana: number }) {
+  await exige(userId, d.blocoId, ['coordenacao']);
+
+  if (d.fim <= d.inicio) {
+    throw new ErroNegocio('A hora de fim tem de ser depois da de início.');
+  }
+
+  const conflitos = await procurarModelos({ diaSemana: d.diaSemana, inicio: d.inicio, fim: d.fim, ids: equipaIds(d) });
+
+  if (conflitos.length > 0) {
+    throw new ErroNegocio(`Há alguém da equipa noutro horário sobreposto: ${descreve(conflitos)}.`);
+  }
+
+  await db.insert(modelosSessao).values({ ...d, ativo: true });
+}
+
+async function carregarModelo(id: number) {
+  const [m] = await db.select().from(modelosSessao).where(eq(modelosSessao.id, id));
+
+  if (!m) {
+    throw new ErroNegocio('Horário não encontrado.');
+  }
+
+  return m;
+}
+
+export async function ativarHorario(userId: number, id: number, ativo: boolean) {
+  const m = await carregarModelo(id);
+  await exige(userId, m.blocoId, ['coordenacao']);
+  await db.update(modelosSessao).set({ ativo }).where(eq(modelosSessao.id, id));
+}
+
+/** As sessões já geradas mantêm-se, sem ligação ao modelo. */
+export async function removerHorario(userId: number, id: number) {
+  const m = await carregarModelo(id);
+  await exige(userId, m.blocoId, ['coordenacao']);
+  await db.delete(modelosSessao).where(eq(modelosSessao.id, id));
+}
+
+/**
+ * Converte os modelos semanais ativos em sessões datadas, nas próximas semanas.
+ * Idempotente; salta (e devolve) as sessões em conflito de equipa.
+ */
+export async function gerarSessoes(semanas = 8): Promise<{ criadas: number; ignoradas: string[] }> {
+  const modelos = await db.select().from(modelosSessao).where(eq(modelosSessao.ativo, true));
+  const inicio = hoje();
+  const fim = somarDias(inicio, semanas * 7);
+  let criadas = 0;
+  const ignoradas: string[] = [];
+
+  for (const m of modelos) {
+    for (let dia = inicio; dia <= fim; dia = somarDias(dia, 1)) {
+      if (diaSemanaIso(dia) !== m.diaSemana) {
+        continue;
+      }
+
+      const [existe] = await db
+        .select({ id: sessoes.id })
+        .from(sessoes)
+        .where(and(eq(sessoes.modeloSessaoId, m.id), eq(sessoes.data, dia)));
+
+      if (existe) {
+        continue;
+      }
+
+      const conflitos = await procurarSessoes({ data: dia, inicio: m.inicio, fim: m.fim, ids: equipaIds(m) });
+
+      if (conflitos.length > 0) {
+        ignoradas.push(`${dia}: ${descreve(conflitos)}`);
+        continue;
+      }
+
+      await db
+        .insert(sessoes)
+        .values({
+          blocoId: m.blocoId,
+          modeloSessaoId: m.id,
+          data: dia,
+          inicio: m.inicio,
+          fim: m.fim,
+          cirurgiaoId: m.cirurgiaoId,
+          ajudanteId: m.ajudanteId,
+          anestesistaId: m.anestesistaId,
+          origem: 'modelo',
+          estado: 'aberta',
+        })
+        .onConflictDoNothing();
+      criadas += 1;
+    }
+  }
+
+  return { criadas, ignoradas };
+}
+
+/** Só a coordenação pode pedir a geração à mão. */
+export async function gerarSessoesDoBloco(userId: number, blocoId: number) {
+  await exige(userId, blocoId, ['coordenacao']);
+  return gerarSessoes(8);
+}
+
+export async function marcarAvisoLido(userId: number, avisoId: number) {
+  await db
+    .update(avisos)
+    .set({ lidoEm: new Date() })
+    .where(and(eq(avisos.id, avisoId), eq(avisos.userId, userId), inArray(avisos.tipo, ['marcacao_cancelada'])));
+}

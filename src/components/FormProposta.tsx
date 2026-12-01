@@ -1,0 +1,83 @@
+'use client';
+
+import { useActionState } from 'react';
+import { criarProposta } from '@/app/actions';
+
+const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
+
+function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <label className="block text-sm">
+      <span className="block mb-1 text-gray-700">{rotulo}</span>
+      {children}
+    </label>
+  );
+}
+
+export default function FormProposta({
+  blocoId,
+  origens,
+  prioridades,
+}: {
+  blocoId: number;
+  origens: string[];
+  prioridades: { id: number; nome: string }[];
+}) {
+  const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
+
+  return (
+    <form action={acao} className="max-w-2xl grid gap-4 sm:grid-cols-2 rounded border border-gray-200 bg-white p-4">
+      <input type="hidden" name="bloco_id" value={blocoId} />
+
+      <Campo rotulo="Nome do doente">
+        <input name="nome" required className={campo} />
+      </Campo>
+      <Campo rotulo="N.º de processo">
+        <input name="numero_processo" required className={campo} />
+      </Campo>
+      <Campo rotulo="Origem">
+        <select name="origem" required className={campo}>
+          {origens.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </select>
+      </Campo>
+      <Campo rotulo="Prioridade">
+        <select name="prioridade_id" required defaultValue={prioridades.at(-1)?.id} className={campo}>
+          {prioridades.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nome}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <div className="sm:col-span-2">
+        <Campo rotulo="Patologia">
+          <input name="patologia" required className={campo} />
+        </Campo>
+      </div>
+      <div className="sm:col-span-2">
+        <Campo rotulo="Intervenção proposta">
+          <input name="intervencao" required className={campo} />
+        </Campo>
+      </div>
+      <Campo rotulo="Regime">
+        <select name="regime" className={campo}>
+          <option value="ambulatorio">Ambulatório</option>
+          <option value="internado">Internado</option>
+        </select>
+      </Campo>
+      <Campo rotulo="Duração estimada (min)">
+        <input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} className={campo} />
+      </Campo>
+
+      {estado?.erro && <p className="sm:col-span-2 text-sm text-red-600">{estado.erro}</p>}
+
+      <div className="sm:col-span-2">
+        <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
+          Registar em lista
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,159 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { exigeUtilizador, iniciarSessao, terminarSessao } from '@/lib/auth';
+import * as dom from '@/lib/dominio';
+import { ErroNegocio } from '@/lib/util';
+
+export type Resultado = { erro?: string } | undefined;
+
+const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const inteiro = (f: FormData, k: string) => Number(f.get(k));
+const inteiroOuNulo = (f: FormData, k: string) => (f.get(k) ? Number(f.get(k)) : null);
+
+/** Executa uma operação e converte erros de negócio em mensagem para o ecrã. */
+async function correr(op: (userId: number) => Promise<void>, caminhos: string[] = ['/mapa', '/lista']): Promise<Resultado> {
+  const u = await exigeUtilizador();
+
+  try {
+    await op(u.id);
+  } catch (e) {
+    if (e instanceof ErroNegocio) {
+      return { erro: e.message };
+    }
+
+    console.error(e);
+
+    return { erro: 'Erro inesperado. Tente novamente.' };
+  }
+
+  caminhos.forEach((c) => revalidatePath(c));
+}
+
+/* ---------- Sessão ---------- */
+
+export async function entrar(_: Resultado, f: FormData): Promise<Resultado> {
+  const ok = await iniciarSessao(texto(f, 'email'), String(f.get('palavra_passe') ?? ''));
+
+  if (!ok) {
+    return { erro: 'Email ou palavra-passe incorretos.' };
+  }
+
+  redirect('/lista');
+}
+
+export async function sair() {
+  await terminarSessao();
+  redirect('/login');
+}
+
+/* ---------- Propostas ---------- */
+
+export async function criarProposta(_: Resultado, f: FormData): Promise<Resultado> {
+  const blocoId = inteiro(f, 'bloco_id');
+
+  const r = await correr(
+    (uid) =>
+      dom.criarProposta(uid, {
+        nome: texto(f, 'nome'),
+        numeroProcesso: texto(f, 'numero_processo'),
+        blocoId,
+        origem: texto(f, 'origem'),
+        patologia: texto(f, 'patologia'),
+        intervencao: texto(f, 'intervencao'),
+        regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
+        prioridadeId: inteiro(f, 'prioridade_id'),
+        duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
+      }),
+    ['/lista'],
+  );
+
+  if (r?.erro) {
+    return r;
+  }
+
+  redirect(`/lista?bloco=${blocoId}`);
+}
+
+/* ---------- Marcações ---------- */
+
+export async function marcar(sessaoId: number, propostaId: number, duracaoMin: number) {
+  return correr((uid) => dom.marcar(uid, sessaoId, propostaId, duracaoMin));
+}
+
+export async function moverMarcacao(agendamentoId: number, sessaoId: number, duracaoMin: number) {
+  return correr((uid) => dom.mover(uid, agendamentoId, sessaoId, duracaoMin));
+}
+
+export async function retirarMarcacao(agendamentoId: number) {
+  return correr((uid) => dom.retirar(uid, agendamentoId));
+}
+
+export async function confirmarMarcacao(agendamentoId: number) {
+  return correr((uid) => dom.confirmar(uid, agendamentoId));
+}
+
+export async function cancelarMarcacao(agendamentoId: number, motivo: string) {
+  if (!motivo.trim()) {
+    return { erro: 'Indique o motivo do cancelamento.' };
+  }
+
+  return correr((uid) => dom.cancelar(uid, agendamentoId, motivo.trim()));
+}
+
+/* ---------- Sessões e horários ---------- */
+
+export async function criarSessaoAvulsa(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) =>
+    dom.criarSessaoAvulsa(uid, {
+      blocoId: inteiro(f, 'bloco_id'),
+      data: texto(f, 'data'),
+      inicio: texto(f, 'inicio'),
+      fim: texto(f, 'fim'),
+      cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+      ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+      anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
+    }),
+  );
+}
+
+export async function estadoSessao(sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
+  return correr((uid) => dom.alterarEstadoSessao(uid, sessaoId, estado));
+}
+
+export async function criarHorario(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr(
+    (uid) =>
+      dom.criarHorario(uid, {
+        blocoId: inteiro(f, 'bloco_id'),
+        diaSemana: inteiro(f, 'dia_semana'),
+        inicio: texto(f, 'inicio'),
+        fim: texto(f, 'fim'),
+        cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+        ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+        anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
+      }),
+    ['/horarios'],
+  );
+}
+
+export async function ativarHorario(id: number, ativo: boolean) {
+  return correr((uid) => dom.ativarHorario(uid, id, ativo), ['/horarios']);
+}
+
+export async function removerHorario(id: number) {
+  return correr((uid) => dom.removerHorario(uid, id), ['/horarios']);
+}
+
+export async function gerarSessoes(blocoId: number) {
+  return correr(async (uid) => {
+    await dom.gerarSessoesDoBloco(uid, blocoId);
+  }, ['/horarios', '/mapa']);
+}
+
+/* ---------- Avisos ---------- */
+
+export async function avisoLido(id: number) {
+  return correr((uid) => dom.marcarAvisoLido(uid, id), ['/lista', '/mapa', '/horarios']);
+}

@@ -1,0 +1,200 @@
+import { and, asc, between, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { db } from '@/db';
+import {
+  agendamentos,
+  avisos,
+  blocoUtilizador,
+  doentes,
+  modelosSessao,
+  prioridades,
+  propostas,
+  sessoes,
+  users,
+} from '@/db/schema';
+import type { Perfil } from './acesso';
+import { equipaIds, procurarSessoes, descreve } from './conflitos';
+import { diasEntre, hhmm, hoje, minutosEntre, somarDias } from './util';
+
+export async function equipaDoBloco(blocoId: number) {
+  return db
+    .select({ id: users.id, nome: users.nome })
+    .from(users)
+    .innerJoin(blocoUtilizador, eq(blocoUtilizador.userId, users.id))
+    .where(eq(blocoUtilizador.blocoId, blocoId))
+    .orderBy(asc(users.nome));
+}
+
+export async function listarPrioridades() {
+  return db.select({ id: prioridades.id, nome: prioridades.nome }).from(prioridades).orderBy(asc(prioridades.ordem));
+}
+
+/** Lista de espera de um bloco: por prioridade e depois por data de inscrição. */
+export async function listaEspera(blocoId: number) {
+  const linhas = await db
+    .select({
+      id: propostas.id,
+      doente: doentes.nome,
+      processo: doentes.numeroProcesso,
+      origem: propostas.origem,
+      patologia: propostas.patologia,
+      intervencao: propostas.intervencao,
+      regime: propostas.regime,
+      prioridade: prioridades.nome,
+      cirurgiao: users.nome,
+      duracaoEstimadaMin: propostas.duracaoEstimadaMin,
+      dataInscricao: propostas.dataInscricao,
+    })
+    .from(propostas)
+    .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
+    .innerJoin(prioridades, eq(prioridades.id, propostas.prioridadeId))
+    .innerJoin(users, eq(users.id, propostas.cirurgiaoId))
+    .where(and(eq(propostas.blocoId, blocoId), eq(propostas.estado, 'em_lista')))
+    .orderBy(asc(prioridades.ordem), asc(propostas.dataInscricao), asc(propostas.id));
+
+  const h = hoje();
+
+  return linhas.map((l) => ({ ...l, diasEmLista: diasEntre(l.dataInscricao, h) }));
+}
+
+export type SessaoMapa = Awaited<ReturnType<typeof dadosMapa>>['sessoes'][number];
+
+export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil, userId: number) {
+  const domingo = somarDias(segunda, 6);
+  const cir = alias(users, 'cir');
+  const aju = alias(users, 'aju');
+  const ane = alias(users, 'ane');
+
+  const linhas = await db
+    .select({
+      s: sessoes,
+      cirurgiao: cir.nome,
+      ajudante: aju.nome,
+      anestesista: ane.nome,
+    })
+    .from(sessoes)
+    .innerJoin(cir, eq(cir.id, sessoes.cirurgiaoId))
+    .leftJoin(aju, eq(aju.id, sessoes.ajudanteId))
+    .leftJoin(ane, eq(ane.id, sessoes.anestesistaId))
+    .where(and(eq(sessoes.blocoId, blocoId), between(sessoes.data, segunda, domingo)))
+    .orderBy(asc(sessoes.data), asc(sessoes.inicio));
+
+  const ids = linhas.map((l) => l.s.id);
+
+  const marcacoes = ids.length
+    ? await db
+        .select({
+          id: agendamentos.id,
+          sessaoId: agendamentos.sessaoId,
+          ordem: agendamentos.ordem,
+          estado: agendamentos.estado,
+          duracaoMin: agendamentos.duracaoMin,
+          marcadoPor: agendamentos.marcadoPor,
+          cirurgiaoProposta: propostas.cirurgiaoId,
+          doente: doentes.nome,
+          processo: doentes.numeroProcesso,
+          intervencao: propostas.intervencao,
+        })
+        .from(agendamentos)
+        .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
+        .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
+        .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+        .orderBy(asc(agendamentos.ordem))
+    : [];
+
+  const gere = perfil === 'coordenacao' || perfil === 'admin';
+
+  const sessoesMapa = await Promise.all(
+    linhas.map(async ({ s, cirurgiao, ajudante, anestesista }) => {
+      const dela = marcacoes.filter((m) => m.sessaoId === s.id);
+      const conflitos =
+        s.estado === 'aberta'
+          ? await procurarSessoes({ data: s.data, inicio: s.inicio, fim: s.fim, ids: equipaIds(s), ignorar: s.id })
+          : [];
+
+      return {
+        id: s.id,
+        data: s.data,
+        inicio: hhmm(s.inicio),
+        fim: hhmm(s.fim),
+        estado: s.estado,
+        origem: s.origem,
+        cirurgiao,
+        ajudante,
+        anestesista,
+        duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
+        duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
+        conflitos: conflitos.map((c) => descreve([c])),
+        agendamentos: dela.map((m) => ({
+          id: m.id,
+          ordem: m.ordem,
+          estado: m.estado,
+          duracaoMin: m.duracaoMin,
+          doente: m.doente,
+          processo: m.processo,
+          intervencao: m.intervencao,
+          alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId)),
+        })),
+      };
+    }),
+  );
+
+  const emLista = await listaEspera(blocoId);
+
+  return {
+    sessoes: sessoesMapa,
+    emLista: emLista.map((p) => ({
+      id: p.id,
+      doente: p.doente,
+      processo: p.processo,
+      intervencao: p.intervencao,
+      duracaoEstimadaMin: p.duracaoEstimadaMin,
+    })),
+  };
+}
+
+export async function horarios(blocoId: number) {
+  const cir = alias(users, 'cir');
+  const aju = alias(users, 'aju');
+  const ane = alias(users, 'ane');
+
+  const linhas = await db
+    .select({ m: modelosSessao, cirurgiao: cir.nome, ajudante: aju.nome, anestesista: ane.nome })
+    .from(modelosSessao)
+    .innerJoin(cir, eq(cir.id, modelosSessao.cirurgiaoId))
+    .leftJoin(aju, eq(aju.id, modelosSessao.ajudanteId))
+    .leftJoin(ane, eq(ane.id, modelosSessao.anestesistaId))
+    .where(eq(modelosSessao.blocoId, blocoId))
+    .orderBy(asc(modelosSessao.diaSemana), asc(modelosSessao.inicio));
+
+  return linhas.map(({ m, cirurgiao, ajudante, anestesista }) => ({
+    id: m.id,
+    diaSemana: m.diaSemana,
+    inicio: hhmm(m.inicio),
+    fim: hhmm(m.fim),
+    ativo: m.ativo,
+    cirurgiao,
+    ajudante,
+    anestesista,
+  }));
+}
+
+export async function avisosNaoLidos(userId: number) {
+  const linhas = await db
+    .select()
+    .from(avisos)
+    .where(and(eq(avisos.userId, userId), isNull(avisos.lidoEm)))
+    .orderBy(desc(avisos.criadoEm))
+    .limit(10);
+
+  return linhas.map((a) => ({
+    id: a.id,
+    ...(a.dados as {
+      doente: string;
+      processo: string;
+      intervencao: string;
+      dataSessao: string;
+      motivo: string;
+    }),
+  }));
+}

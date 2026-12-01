@@ -1,0 +1,82 @@
+import Link from 'next/link';
+import { podeMarcar } from '@/lib/acesso';
+import { listaEspera } from '@/lib/consultas';
+import { contexto } from '@/lib/contexto';
+
+const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
+
+const COR: Record<string, string> = {
+  Urgente: 'bg-red-100 text-red-800',
+  Prioritário: 'bg-amber-100 text-amber-800',
+  Normal: 'bg-gray-100 text-gray-700',
+};
+
+export default async function ListaEspera({ searchParams }: { searchParams: Promise<{ bloco?: string }> }) {
+  const { bloco } = await contexto((await searchParams).bloco);
+
+  if (!bloco) {
+    return null;
+  }
+
+  const lista = await listaEspera(bloco.id);
+  const agendar = podeMarcar(bloco.perfil);
+
+  return (
+    <>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-xl font-semibold">Lista de espera · {bloco.nome}</h1>
+        <span className="text-sm text-gray-500">{lista.length} doentes</span>
+      </div>
+
+      {lista.length === 0 ? (
+        <p className="text-gray-500">Sem doentes em lista neste bloco.</p>
+      ) : (
+        <div className="overflow-x-auto rounded border border-gray-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-gray-50 text-left text-gray-600">
+              <tr>
+                <th className="px-3 py-2">Prioridade</th>
+                <th className="px-3 py-2">Doente</th>
+                <th className="px-3 py-2">Origem</th>
+                <th className="px-3 py-2">Patologia</th>
+                <th className="px-3 py-2">Intervenção</th>
+                <th className="px-3 py-2">Regime</th>
+                <th className="px-3 py-2">Cirurgião</th>
+                <th className="px-3 py-2 text-right">Dias em lista</th>
+                {agendar && <th className="px-3 py-2" />}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {lista.map((p) => (
+                <tr key={p.id} className="hover:bg-gray-50">
+                  <td className="px-3 py-2">
+                    <span className={'px-2 py-0.5 rounded text-xs font-medium ' + (COR[p.prioridade] ?? 'bg-gray-100 text-gray-700')}>
+                      {p.prioridade}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2">
+                    <div className="font-medium">{p.doente}</div>
+                    <div className="text-xs text-gray-500">Proc. {p.processo}</div>
+                  </td>
+                  <td className="px-3 py-2">{p.origem}</td>
+                  <td className="px-3 py-2 max-w-xs">{p.patologia}</td>
+                  <td className="px-3 py-2 max-w-xs">{p.intervencao}</td>
+                  <td className="px-3 py-2">{REGIME[p.regime] ?? p.regime}</td>
+                  <td className="px-3 py-2">{p.cirurgiao}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{p.diasEmLista}</td>
+                  {agendar && (
+                    <td className="px-3 py-2 text-right">
+                      <Link href={`/mapa?bloco=${bloco.id}&proposta=${p.id}`} className="text-indigo-600 hover:underline">
+                        Agendar
+                      </Link>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}
