@@ -205,6 +205,23 @@ export async function avisoLido(id: number) {
   return correr((uid) => dom.marcarAvisoLido(uid, id), ['/lista', '/mapa', '/horarios']);
 }
 
+/* ---------- A minha conta ---------- */
+
+export async function atualizarConta(_: Resultado, f: FormData): Promise<Resultado> {
+  const r = await correr((uid) => ut.atualizarConta(uid, { nome: texto(f, 'nome'), email: texto(f, 'email') }), ['/conta']);
+
+  return r ?? { info: 'Dados guardados.' };
+}
+
+export async function mudarPalavra(_: Resultado, f: FormData): Promise<Resultado> {
+  const r = await correr(
+    (uid) => ut.mudarPalavra(uid, String(f.get('atual') ?? ''), String(f.get('nova') ?? ''), String(f.get('confirmacao') ?? '')),
+    ['/conta'],
+  );
+
+  return r ?? { info: 'Palavra-passe alterada.' };
+}
+
 /* ---------- Utilizadores (só administrador) ---------- */
 
 async function comoAdmin(op: (adminId: number) => Promise<void>): Promise<Resultado> {

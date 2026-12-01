@@ -80,7 +80,9 @@ export default function Cabecalho({ blocos, avisos, nome, admin }: { blocos: Blo
               </Link>
             ))}
 
-          <span className="text-sm text-gray-500">{nome}</span>
+          <Link href="/conta" className="text-sm text-gray-500 hover:underline" title="A minha conta">
+            {nome}
+          </Link>
           <form action={sair}>
             <button className="text-sm text-gray-600 hover:underline">Sair</button>
           </form>

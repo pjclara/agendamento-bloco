@@ -125,3 +125,34 @@ export async function removerAcesso(adminId: number, userId: number, blocoId: nu
 
   await db.delete(blocoUtilizador).where(and(eq(blocoUtilizador.userId, userId), eq(blocoUtilizador.blocoId, blocoId)));
 }
+
+/** O próprio utilizador altera o nome e o email. */
+export async function atualizarConta(userId: number, d: { nome: string; email: string }) {
+  const email = d.email.trim().toLowerCase();
+  validar(d.nome, email);
+
+  const [outro] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+
+  if (outro && outro.id !== userId) {
+    throw new ErroNegocio('Já existe um utilizador com esse email.');
+  }
+
+  await db.update(users).set({ nome: d.nome, email }).where(eq(users.id, userId));
+}
+
+/** O próprio utilizador muda a palavra-passe (exige a atual). */
+export async function mudarPalavra(userId: number, atual: string, nova: string, confirmacao: string) {
+  if (nova !== confirmacao) {
+    throw new ErroNegocio('A confirmação não coincide com a nova palavra-passe.');
+  }
+
+  validar('x', 'x@x.x', nova);
+
+  const [u] = await db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId));
+
+  if (!u || !(await bcrypt.compare(atual, u.hash))) {
+    throw new ErroNegocio('A palavra-passe atual está incorreta.');
+  }
+
+  await db.update(users).set({ passwordHash: await bcrypt.hash(nova, 12) }).where(eq(users.id, userId));
+}
