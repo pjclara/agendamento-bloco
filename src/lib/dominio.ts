@@ -295,6 +295,51 @@ export async function alterarEstadoSessao(userId: number, sessaoId: number, esta
   await db.update(sessoes).set({ estado }).where(eq(sessoes.id, sessaoId));
 }
 
+/** Edita uma sessão. A data só muda nas avulsas (as de horário regeneram-se pela data original). */
+export async function editarSessao(userId: number, id: number, d: Omit<DadosSessao, 'blocoId'>) {
+  const s = await carregarSessao(id);
+  await exige(userId, s.blocoId, ['coordenacao']);
+
+  if (d.fim <= d.inicio) {
+    throw new ErroNegocio('A hora de fim tem de ser depois da de início.');
+  }
+
+  if (s.origem !== 'avulsa' && d.data !== s.data) {
+    throw new ErroNegocio('A data de uma sessão de horário não pode mudar; crie uma sessão avulsa ou liberte esta.');
+  }
+
+  if ((await minutosUsados(db, id)) > minutosEntre(d.inicio, d.fim)) {
+    throw new ErroNegocio('A nova duração é menor do que o tempo já marcado nesta sessão.');
+  }
+
+  const conflitos = await procurarSessoes({ data: d.data, inicio: d.inicio, fim: d.fim, ids: equipaIds(d), ignorar: id });
+
+  if (conflitos.length > 0) {
+    throw new ErroNegocio(`Há alguém da equipa em sessão sobreposta: ${descreve(conflitos)}.`);
+  }
+
+  await db.update(sessoes).set(d).where(eq(sessoes.id, id));
+}
+
+/** Apaga uma sessão avulsa sem marcações ativas (as canceladas apagam-se com ela). */
+export async function apagarSessao(userId: number, id: number) {
+  const s = await carregarSessao(id);
+  await exige(userId, s.blocoId, ['coordenacao']);
+
+  if (s.origem !== 'avulsa') {
+    throw new ErroNegocio('Uma sessão de horário não se apaga (voltava a ser gerada). Use "Libertar" ou desative o horário.');
+  }
+
+  await db.transaction(async (tx) => {
+    if ((await minutosUsados(tx, id)) > 0) {
+      throw new ErroNegocio('A sessão tem doentes marcados. Cancele ou retire as marcações primeiro.');
+    }
+
+    await tx.delete(agendamentos).where(eq(agendamentos.sessaoId, id));
+    await tx.delete(sessoes).where(eq(sessoes.id, id));
+  });
+}
+
 export async function criarHorario(userId: number, d: Omit<DadosSessao, 'data'> & { diaSemana: number }) {
   await exige(userId, d.blocoId, ['coordenacao']);
 

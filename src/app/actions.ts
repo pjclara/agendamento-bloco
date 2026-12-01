@@ -120,6 +120,23 @@ export async function criarSessaoAvulsa(_: Resultado, f: FormData): Promise<Resu
   );
 }
 
+export async function editarSessao(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) =>
+    dom.editarSessao(uid, inteiro(f, 'id'), {
+      data: texto(f, 'data'),
+      inicio: texto(f, 'inicio'),
+      fim: texto(f, 'fim'),
+      cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+      ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+      anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
+    }),
+  );
+}
+
+export async function apagarSessao(id: number) {
+  return correr((uid) => dom.apagarSessao(uid, id));
+}
+
 export async function estadoSessao(sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
   return correr((uid) => dom.alterarEstadoSessao(uid, sessaoId, estado));
 }

@@ -48,6 +48,7 @@ export default async function Mapa({
         emLista={mapa.emLista}
         perfil={bloco.perfil}
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
+        equipa={equipa}
       />
     </>
   );

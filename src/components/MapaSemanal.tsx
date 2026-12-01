@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import {
+  apagarSessao,
   cancelarMarcacao,
   confirmarMarcacao,
   estadoSessao,
@@ -11,6 +12,7 @@ import {
   type Resultado,
 } from '@/app/actions';
 import type { SessaoMapa } from '@/lib/consultas';
+import EditarSessao from './EditarSessao';
 
 type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
 
@@ -24,11 +26,13 @@ export default function MapaSemanal({
   emLista,
   perfil,
   propostaInicial,
+  equipa,
 }: {
   sessoes: SessaoMapa[];
   emLista: Lista;
   perfil: string;
   propostaInicial: number | null;
+  equipa: { id: number; nome: string }[];
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, iniciar] = useTransition();
@@ -123,8 +127,20 @@ export default function MapaSemanal({
                         Reabrir
                       </button>
                     )}
+                    {gere && s.origem === 'avulsa' && (
+                      <button
+                        className="text-red-600 hover:underline"
+                        onClick={() => {
+                          if (window.confirm(`Apagar a sessão de ${s.data} (${s.inicio}–${s.fim})?`)) correr(() => apagarSessao(s.id));
+                        }}
+                      >
+                        Apagar
+                      </button>
+                    )}
                   </div>
                 </header>
+
+                {gere && <EditarSessao s={s} equipa={equipa} />}
 
                 <ul className="divide-y divide-gray-100">
                   {s.agendamentos.length === 0 && <li className="px-3 py-2 text-sm text-gray-400">Sem doentes marcados.</li>}
