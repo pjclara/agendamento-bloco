@@ -277,8 +277,8 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
   });
 }
 
-/** Tira da lista de espera (estado "retirada", com motivo e histórico). Coordenação, secretariado ou o cirurgião da proposta. */
-export async function removerDaLista(userId: number, propostaId: number, motivo: string) {
+/** Coordenação, secretariado, admin de bloco, ou o cirurgião da proposta. */
+async function exigeGestaoDaProposta(userId: number, propostaId: number) {
   const [p] = await db.select().from(propostas).where(eq(propostas.id, propostaId));
 
   if (!p) {
@@ -290,6 +290,13 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
   if (!['coordenacao', 'secretariado', 'admin'].includes(perfil) && !(perfil === 'cirurgiao' && p.cirurgiaoId === userId)) {
     throw new ErroNegocio('Sem permissão para esta operação.');
   }
+
+  return p;
+}
+
+/** Tira da lista de espera (estado "retirada", com motivo e histórico). */
+export async function removerDaLista(userId: number, propostaId: number, motivo: string) {
+  await exigeGestaoDaProposta(userId, propostaId);
 
   if (!motivo.trim()) {
     throw new ErroNegocio('Indique o motivo.');
@@ -307,6 +314,50 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
     }
 
     await evento(tx, propostaId, 'em_lista', 'retirada', userId, `Retirado da lista: ${motivo.trim()}`);
+  });
+}
+
+export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin'>;
+
+/** Edita uma proposta que está em lista de espera. */
+export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
+  await exigeGestaoDaProposta(userId, propostaId);
+
+  if (!ORIGENS.includes(d.origem)) {
+    throw new ErroNegocio('Origem inválida.');
+  }
+
+  const patologias = limpar(d.patologias);
+  const intervencoes = limpar(d.intervencoes);
+
+  if (patologias.length === 0 || intervencoes.length === 0) {
+    throw new ErroNegocio('Indique pelo menos uma patologia e uma intervenção.');
+  }
+
+  await db.transaction(async (tx) => {
+    const r = await tx
+      .update(propostas)
+      .set({
+        origem: d.origem,
+        patologia: patologias.join('; '),
+        intervencao: intervencoes.join('; '),
+        regime: d.regime,
+        prioridadeId: d.prioridadeId,
+        duracaoEstimadaMin: d.duracaoEstimadaMin,
+      })
+      .where(and(eq(propostas.id, propostaId), eq(propostas.estado, 'em_lista')))
+      .returning({ id: propostas.id });
+
+    if (r.length === 0) {
+      throw new ErroNegocio('Só se editam doentes que estão em lista de espera (não agendados).');
+    }
+
+    await tx
+      .insert(opcoesClinicas)
+      .values([...patologias.map((nome) => ({ tipo: 'patologia', nome })), ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))])
+      .onConflictDoNothing();
+
+    await evento(tx, propostaId, 'em_lista', 'em_lista', userId, 'Proposta editada');
   });
 }
 

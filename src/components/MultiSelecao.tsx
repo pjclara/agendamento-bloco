@@ -3,8 +3,8 @@
 import { useId, useState } from 'react';
 
 /** Escolha múltipla com sugestões do catálogo e possibilidade de acrescentar valores novos. */
-export default function MultiSelecao({ nome, rotulo, opcoes }: { nome: string; rotulo: string; opcoes: string[] }) {
-  const [escolhidas, setEscolhidas] = useState<string[]>([]);
+export default function MultiSelecao({ nome, rotulo, opcoes, inicial = [] }: { nome: string; rotulo: string; opcoes: string[]; inicial?: string[] }) {
+  const [escolhidas, setEscolhidas] = useState<string[]>(inicial);
   const [texto, setTexto] = useState('');
   const lista = useId();
 

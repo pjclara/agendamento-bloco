@@ -42,6 +42,7 @@ export async function listaEspera(blocoId: number) {
       intervencao: propostas.intervencao,
       regime: propostas.regime,
       prioridade: prioridades.nome,
+      prioridadeId: propostas.prioridadeId,
       cirurgiao: users.nome,
       cirurgiaoId: propostas.cirurgiaoId,
       duracaoEstimadaMin: propostas.duracaoEstimadaMin,

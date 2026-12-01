@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import EditarProposta from '@/components/EditarProposta';
 import RemoverDaLista from '@/components/RemoverDaLista';
 import { podeDecidir, podeMarcar } from '@/lib/acesso';
-import { listaEspera } from '@/lib/consultas';
+import { listaEspera, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
+import { ORIGENS } from '@/lib/dominio';
 
 const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
 
@@ -24,7 +26,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
     return null;
   }
 
-  const lista = await listaEspera(bloco.id);
+  const [lista, prioridades, opcoes] = await Promise.all([listaEspera(bloco.id), listarPrioridades(), opcoesDoCatalogo()]);
   const agendar = podeMarcar(bloco.perfil);
   const retira = (cirurgiaoId: number) => podeDecidir(bloco.perfil) || (bloco.perfil === 'cirurgiao' && cirurgiaoId === user.id);
 
@@ -77,7 +79,12 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
                         Agendar
                       </Link>
                     )}
-                    {retira(p.cirurgiaoId) && <RemoverDaLista propostaId={p.id} doente={p.doente} />}
+                    {retira(p.cirurgiaoId) && (
+                      <>
+                        <EditarProposta p={p} origens={ORIGENS} prioridades={prioridades} opcoes={opcoes} />
+                        <RemoverDaLista propostaId={p.id} doente={p.doente} />
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

@@ -6,6 +6,7 @@ import { exigeAdmin, exigeUtilizador, iniciarSessao, terminarSessao } from '@/li
 import * as dom from '@/lib/dominio';
 import { ErroNegocio } from '@/lib/util';
 import * as bl from '@/lib/blocos';
+import * as op from '@/lib/opcoes';
 import * as ut from '@/lib/utilizadores';
 
 export type Resultado = { erro?: string; info?: string } | undefined;
@@ -108,6 +109,21 @@ export async function removerDaLista(propostaId: number, motivo: string) {
   return correr((uid) => dom.removerDaLista(uid, propostaId, motivo), ['/lista', '/mapa']);
 }
 
+export async function editarProposta(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr(
+    (uid) =>
+      dom.editarProposta(uid, inteiro(f, 'id'), {
+        origem: texto(f, 'origem'),
+        patologias: f.getAll('patologia').map(String),
+        intervencoes: f.getAll('intervencao').map(String),
+        regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
+        prioridadeId: inteiro(f, 'prioridade_id'),
+        duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
+      }),
+    ['/lista', '/mapa'],
+  );
+}
+
 /* ---------- Sessões e horários ---------- */
 
 export async function criarSessaoAvulsa(_: Resultado, f: FormData): Promise<Resultado> {
@@ -208,6 +224,8 @@ async function comoAdmin(op: (adminId: number) => Promise<void>): Promise<Result
 
   revalidatePath('/utilizadores');
   revalidatePath('/blocos');
+  revalidatePath('/opcoes');
+  revalidatePath('/propostas/nova');
 }
 
 export async function criarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
@@ -248,4 +266,16 @@ export async function criarBloco(_: Resultado, f: FormData): Promise<Resultado> 
 
 export async function editarBloco(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(() => bl.editarBloco({ id: inteiro(f, 'id'), nome: texto(f, 'nome'), instituicao: texto(f, 'instituicao') }));
+}
+
+export async function criarOpcao(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin(() => op.criarOpcao(op.validarTipo(texto(f, 'tipo')), texto(f, 'nome')));
+}
+
+export async function renomearOpcao(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin(() => op.renomearOpcao(inteiro(f, 'id'), texto(f, 'nome')));
+}
+
+export async function apagarOpcao(id: number) {
+  return comoAdmin(() => op.apagarOpcao(id));
 }
