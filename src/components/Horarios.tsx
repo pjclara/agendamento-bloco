@@ -21,14 +21,16 @@ const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
 export default function Horarios({ blocoId, horarios, equipa }: { blocoId: number; horarios: Horario[]; equipa: Pessoa[] }) {
   const [estado, acao, aEnviar] = useActionState(criarHorario, undefined);
   const [msg, setMsg] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [ocupado, iniciar] = useTransition();
   const [de, setDe] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [semanas, setSemanas] = useState(8);
 
-  const executar = (fn: () => Promise<{ erro?: string } | undefined>) =>
+  const executar = (fn: () => Promise<{ erro?: string; info?: string } | undefined>) =>
     iniciar(async () => {
       const r = await fn();
       setMsg(r?.erro ?? null);
+      setInfo(r?.info ?? null);
     });
 
   const select = (nome: string, rotulo: string, obrigatorio: boolean) => (
@@ -102,6 +104,7 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
         <span className="text-xs text-gray-500">Corre também automaticamente à segunda-feira (próximas 8 semanas).</span>
       </div>
 
+      {info && <p className="text-sm text-green-700">{info}</p>}
       {msg && <p className="text-sm text-red-600">{msg}</p>}
 
       <div className="overflow-x-auto rounded border border-gray-200 bg-white">

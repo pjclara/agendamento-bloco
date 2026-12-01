@@ -8,7 +8,7 @@ import { ErroNegocio } from '@/lib/util';
 import * as bl from '@/lib/blocos';
 import * as ut from '@/lib/utilizadores';
 
-export type Resultado = { erro?: string } | undefined;
+export type Resultado = { erro?: string; info?: string } | undefined;
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const inteiro = (f: FormData, k: string) => Number(f.get(k));
@@ -166,9 +166,17 @@ export async function removerHorario(id: number) {
 }
 
 export async function gerarSessoes(blocoId: number, inicio: string, semanas: number) {
-  return correr(async (uid) => {
-    await dom.gerarSessoesDoBloco(uid, blocoId, inicio, semanas);
+  let info = '';
+
+  const r = await correr(async (uid) => {
+    const { criadas, ignoradas } = await dom.gerarSessoesDoBloco(uid, blocoId, inicio, semanas);
+
+    info =
+      (criadas === 0 ? 'Não foram criadas sessões novas (já existiam ou não há horários ativos).' : `${criadas} ${criadas === 1 ? 'sessão criada' : 'sessões criadas'}.`) +
+      (ignoradas.length ? ` ${ignoradas.length} ignorada(s) por conflito de equipa: ${ignoradas.join('; ')}.` : '');
   }, ['/horarios', '/mapa']);
+
+  return r ?? { info };
 }
 
 /* ---------- Avisos ---------- */
