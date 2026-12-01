@@ -198,3 +198,42 @@ export async function avisosNaoLidos(userId: number) {
     }),
   }));
 }
+
+export type SessaoMes = Awaited<ReturnType<typeof dadosMes>>[number];
+
+/** Sessões do bloco entre duas datas (AAAA-MM-DD), só com o resumo para o mapa mensal. */
+export async function dadosMes(blocoId: number, de: string, ate: string) {
+  const cir = alias(users, 'cir');
+
+  const linhas = await db
+    .select({ s: sessoes, cirurgiao: cir.nome })
+    .from(sessoes)
+    .innerJoin(cir, eq(cir.id, sessoes.cirurgiaoId))
+    .where(and(eq(sessoes.blocoId, blocoId), between(sessoes.data, de, ate)))
+    .orderBy(asc(sessoes.data), asc(sessoes.inicio));
+
+  const ids = linhas.map((l) => l.s.id);
+
+  const marcacoes = ids.length
+    ? await db
+        .select({ sessaoId: agendamentos.sessaoId, duracaoMin: agendamentos.duracaoMin })
+        .from(agendamentos)
+        .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+    : [];
+
+  return linhas.map(({ s, cirurgiao }) => {
+    const dela = marcacoes.filter((m) => m.sessaoId === s.id);
+
+    return {
+      id: s.id,
+      data: s.data,
+      inicio: hhmm(s.inicio),
+      fim: hhmm(s.fim),
+      estado: s.estado,
+      cirurgiao,
+      doentes: dela.length,
+      duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
+      duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
+    };
+  });
+}

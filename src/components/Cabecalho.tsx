@@ -32,6 +32,7 @@ export default function Cabecalho({ blocos, avisos, nome, admin }: { blocos: Blo
         <nav className="flex gap-1">
           {atual && aba('/lista', 'Lista de espera')}
           {atual && aba('/mapa', 'Mapa semanal')}
+          {atual && aba('/mapa/mensal', 'Mapa mensal')}
           {atual && aba('/propostas/nova', 'Nova proposta')}
           {geste && aba('/horarios', 'Horários')}
           {admin && aba('/utilizadores', 'Utilizadores')}
