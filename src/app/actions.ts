@@ -62,8 +62,8 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
         numeroProcesso: texto(f, 'numero_processo'),
         blocoId,
         origem: texto(f, 'origem'),
-        patologia: texto(f, 'patologia'),
-        intervencao: texto(f, 'intervencao'),
+        patologias: f.getAll('patologia').map(String),
+        intervencoes: f.getAll('intervencao').map(String),
         regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
         prioridadeId: inteiro(f, 'prioridade_id'),
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
@@ -102,6 +102,10 @@ export async function cancelarMarcacao(agendamentoId: number, motivo: string) {
   }
 
   return correr((uid) => dom.cancelar(uid, agendamentoId, motivo.trim()));
+}
+
+export async function removerDaLista(propostaId: number, motivo: string) {
+  return correr((uid) => dom.removerDaLista(uid, propostaId, motivo), ['/lista', '/mapa']);
 }
 
 /* ---------- Sessões e horários ---------- */

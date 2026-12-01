@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { podeMarcar } from '@/lib/acesso';
+import RemoverDaLista from '@/components/RemoverDaLista';
+import { podeDecidir, podeMarcar } from '@/lib/acesso';
 import { listaEspera } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
@@ -25,6 +26,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
 
   const lista = await listaEspera(bloco.id);
   const agendar = podeMarcar(bloco.perfil);
+  const retira = (cirurgiaoId: number) => podeDecidir(bloco.perfil) || (bloco.perfil === 'cirurgiao' && cirurgiaoId === user.id);
 
   return (
     <>
@@ -48,7 +50,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
                 <th className="px-3 py-2">Regime</th>
                 <th className="px-3 py-2">Cirurgião</th>
                 <th className="px-3 py-2 text-right">Dias em lista</th>
-                {agendar && <th className="px-3 py-2" />}
+                <th className="px-3 py-2" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -69,13 +71,14 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
                   <td className="px-3 py-2">{REGIME[p.regime] ?? p.regime}</td>
                   <td className="px-3 py-2">{p.cirurgiao}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{p.diasEmLista}</td>
-                  {agendar && (
-                    <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-right space-x-3 whitespace-nowrap">
+                    {agendar && (
                       <Link href={`/mapa?bloco=${bloco.id}&proposta=${p.id}`} className="text-indigo-600 hover:underline">
                         Agendar
                       </Link>
-                    </td>
-                  )}
+                    )}
+                    {retira(p.cirurgiaoId) && <RemoverDaLista propostaId={p.id} doente={p.doente} />}
+                  </td>
                 </tr>
               ))}
             </tbody>

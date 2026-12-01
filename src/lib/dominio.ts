@@ -5,6 +5,7 @@ import {
   avisos,
   doentes,
   modelosSessao,
+  opcoesClinicas,
   propostaEventos,
   propostas,
   sessoes,
@@ -26,12 +27,15 @@ export type NovaProposta = {
   numeroProcesso: string;
   blocoId: number;
   origem: string;
-  patologia: string;
-  intervencao: string;
+  patologias: string[];
+  intervencoes: string[];
   regime: 'ambulatorio' | 'internado';
   prioridadeId: number;
   duracaoEstimadaMin: number | null;
 };
+
+/** Valores únicos, aparados e sem ";" (separador de múltiplos valores). */
+const limpar = (v: string[]) => [...new Set(v.map((x) => x.replaceAll(';', ',').trim()).filter(Boolean))];
 
 /** Registo na consulta: cria (ou reaproveita) o doente e inscreve em lista. */
 export async function criarProposta(userId: number, d: NovaProposta): Promise<void> {
@@ -41,7 +45,19 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
     throw new ErroNegocio('Origem inválida.');
   }
 
+  const patologias = limpar(d.patologias);
+  const intervencoes = limpar(d.intervencoes);
+
+  if (patologias.length === 0 || intervencoes.length === 0) {
+    throw new ErroNegocio('Indique pelo menos uma patologia e uma intervenção.');
+  }
+
   await db.transaction(async (tx) => {
+    await tx
+      .insert(opcoesClinicas)
+      .values([...patologias.map((nome) => ({ tipo: 'patologia', nome })), ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))])
+      .onConflictDoNothing();
+
     await tx.insert(doentes).values({ nome: d.nome, numeroProcesso: d.numeroProcesso }).onConflictDoNothing();
     const [doente] = await tx.select().from(doentes).where(eq(doentes.numeroProcesso, d.numeroProcesso));
 
@@ -54,8 +70,8 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
         dataConsulta: hoje(),
         dataInscricao: hoje(),
         origem: d.origem,
-        patologia: d.patologia,
-        intervencao: d.intervencao,
+        patologia: patologias.join('; '),
+        intervencao: intervencoes.join('; '),
         regime: d.regime,
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
@@ -258,6 +274,39 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
         motivo,
       },
     });
+  });
+}
+
+/** Tira da lista de espera (estado "retirada", com motivo e histórico). Coordenação, secretariado ou o cirurgião da proposta. */
+export async function removerDaLista(userId: number, propostaId: number, motivo: string) {
+  const [p] = await db.select().from(propostas).where(eq(propostas.id, propostaId));
+
+  if (!p) {
+    throw new ErroNegocio('Proposta não encontrada.');
+  }
+
+  const perfil = await exige(userId, p.blocoId);
+
+  if (!['coordenacao', 'secretariado', 'admin'].includes(perfil) && !(perfil === 'cirurgiao' && p.cirurgiaoId === userId)) {
+    throw new ErroNegocio('Sem permissão para esta operação.');
+  }
+
+  if (!motivo.trim()) {
+    throw new ErroNegocio('Indique o motivo.');
+  }
+
+  await db.transaction(async (tx) => {
+    const r = await tx
+      .update(propostas)
+      .set({ estado: 'retirada' })
+      .where(and(eq(propostas.id, propostaId), eq(propostas.estado, 'em_lista')))
+      .returning({ id: propostas.id });
+
+    if (r.length === 0) {
+      throw new ErroNegocio('Só se retiram doentes que estão em lista de espera (não agendados).');
+    }
+
+    await evento(tx, propostaId, 'em_lista', 'retirada', userId, `Retirado da lista: ${motivo.trim()}`);
   });
 }
 

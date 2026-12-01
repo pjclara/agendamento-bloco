@@ -7,6 +7,7 @@ import {
   blocoUtilizador,
   doentes,
   modelosSessao,
+  opcoesClinicas,
   prioridades,
   propostas,
   sessoes,
@@ -42,6 +43,7 @@ export async function listaEspera(blocoId: number) {
       regime: propostas.regime,
       prioridade: prioridades.nome,
       cirurgiao: users.nome,
+      cirurgiaoId: propostas.cirurgiaoId,
       duracaoEstimadaMin: propostas.duracaoEstimadaMin,
       dataInscricao: propostas.dataInscricao,
     })
@@ -240,4 +242,14 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
       duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
     };
   });
+}
+
+/** Opções já registadas de patologia e intervenção, para sugerir no formulário. */
+export async function opcoesDoCatalogo() {
+  const linhas = await db.select().from(opcoesClinicas).orderBy(asc(opcoesClinicas.nome));
+
+  return {
+    patologias: linhas.filter((l) => l.tipo === 'patologia').map((l) => l.nome),
+    intervencoes: linhas.filter((l) => l.tipo === 'intervencao').map((l) => l.nome),
+  };
 }

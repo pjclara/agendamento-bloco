@@ -1,5 +1,5 @@
 import FormProposta from '@/components/FormProposta';
-import { listarPrioridades } from '@/lib/consultas';
+import { listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { ORIGENS } from '@/lib/dominio';
 
@@ -17,7 +17,7 @@ export default async function NovaProposta({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1 className="text-xl font-semibold">Nova proposta cirúrgica · {bloco.nome}</h1>
-      <FormProposta blocoId={bloco.id} origens={ORIGENS} prioridades={await listarPrioridades()} />
+      <FormProposta blocoId={bloco.id} origens={ORIGENS} prioridades={await listarPrioridades()} opcoes={await opcoesDoCatalogo()} />
     </>
   );
 }

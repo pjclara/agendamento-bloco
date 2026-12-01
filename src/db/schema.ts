@@ -162,3 +162,14 @@ export const avisos = pgTable(
   },
   (t) => [index().on(t.userId, t.lidoEm)],
 );
+
+/** Catálogo de patologias e intervenções, que cresce à medida que os cirurgiões acrescentam. */
+export const opcoesClinicas = pgTable(
+  'opcoes_clinicas',
+  {
+    id: serial('id').primaryKey(),
+    tipo: text('tipo').notNull(), // patologia, intervencao
+    nome: text('nome').notNull(),
+  },
+  (t) => [unique().on(t.tipo, t.nome)],
+);

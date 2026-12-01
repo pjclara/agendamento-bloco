@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { criarProposta } from '@/app/actions';
+import MultiSelecao from './MultiSelecao';
 
 const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
 
@@ -18,10 +19,12 @@ export default function FormProposta({
   blocoId,
   origens,
   prioridades,
+  opcoes,
 }: {
   blocoId: number;
   origens: string[];
   prioridades: { id: number; nome: string }[];
+  opcoes: { patologias: string[]; intervencoes: string[] };
 }) {
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
 
@@ -52,14 +55,10 @@ export default function FormProposta({
         </select>
       </Campo>
       <div className="sm:col-span-2">
-        <Campo rotulo="Patologia">
-          <input name="patologia" required className={campo} />
-        </Campo>
+        <MultiSelecao nome="patologia" rotulo="Patologias" opcoes={opcoes.patologias} />
       </div>
       <div className="sm:col-span-2">
-        <Campo rotulo="Intervenção proposta">
-          <input name="intervencao" required className={campo} />
-        </Campo>
+        <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} />
       </div>
       <Campo rotulo="Regime">
         <select name="regime" className={campo}>
