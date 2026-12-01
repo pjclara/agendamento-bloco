@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { exigeAdmin, exigeUtilizador, iniciarSessao, terminarSessao } from '@/lib/auth';
 import * as dom from '@/lib/dominio';
 import { ErroNegocio } from '@/lib/util';
+import * as bl from '@/lib/blocos';
 import * as ut from '@/lib/utilizadores';
 
 export type Resultado = { erro?: string } | undefined;
@@ -177,6 +178,7 @@ async function comoAdmin(op: (adminId: number) => Promise<void>): Promise<Result
   }
 
   revalidatePath('/utilizadores');
+  revalidatePath('/blocos');
 }
 
 export async function criarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
@@ -209,4 +211,12 @@ export async function atribuirAcesso(_: Resultado, f: FormData): Promise<Resulta
 
 export async function removerAcesso(userId: number, blocoId: number) {
   return comoAdmin((adminId) => ut.removerAcesso(adminId, userId, blocoId));
+}
+
+export async function criarBloco(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin(() => bl.criarBloco({ nome: texto(f, 'nome'), instituicao: texto(f, 'instituicao') }));
+}
+
+export async function editarBloco(_: Resultado, f: FormData): Promise<Resultado> {
+  return comoAdmin(() => bl.editarBloco({ id: inteiro(f, 'id'), nome: texto(f, 'nome'), instituicao: texto(f, 'instituicao') }));
 }

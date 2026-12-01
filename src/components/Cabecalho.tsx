@@ -36,6 +36,7 @@ export default function Cabecalho({ blocos, avisos, nome, admin }: { blocos: Blo
           {atual && aba('/propostas/nova', 'Nova proposta')}
           {geste && aba('/horarios', 'Horários')}
           {admin && aba('/utilizadores', 'Utilizadores')}
+          {admin && aba('/blocos', 'Blocos')}
         </nav>
 
         <div className="flex items-center gap-3 py-2">
