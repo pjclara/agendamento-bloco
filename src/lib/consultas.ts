@@ -96,7 +96,13 @@ export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil
           cirurgiaoProposta: propostas.cirurgiaoId,
           doente: doentes.nome,
           processo: doentes.numeroProcesso,
+          propostaId: propostas.id,
           intervencao: propostas.intervencao,
+          origem: propostas.origem,
+          patologia: propostas.patologia,
+          regime: propostas.regime,
+          prioridadeId: propostas.prioridadeId,
+          duracaoEstimadaMin: propostas.duracaoEstimadaMin,
         })
         .from(agendamentos)
         .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
@@ -140,6 +146,17 @@ export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil
           doente: m.doente,
           processo: m.processo,
           intervencao: m.intervencao,
+          proposta: {
+            id: m.propostaId,
+            doente: m.doente,
+            origem: m.origem,
+            patologia: m.patologia,
+            intervencao: m.intervencao,
+            regime: m.regime,
+            prioridadeId: m.prioridadeId,
+            duracaoEstimadaMin: m.duracaoEstimadaMin,
+          },
+          editavel: gere || perfil === 'secretariado' || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
           alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId)),
         })),
       };

@@ -319,9 +319,9 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
 
 export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin'>;
 
-/** Edita uma proposta que está em lista de espera. */
+/** Edita uma proposta em lista de espera ou já agendada. */
 export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
-  await exigeGestaoDaProposta(userId, propostaId);
+  const atual = await exigeGestaoDaProposta(userId, propostaId);
 
   if (!ORIGENS.includes(d.origem)) {
     throw new ErroNegocio('Origem inválida.');
@@ -345,11 +345,11 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
       })
-      .where(and(eq(propostas.id, propostaId), eq(propostas.estado, 'em_lista')))
+      .where(and(eq(propostas.id, propostaId), inArray(propostas.estado, ['em_lista', 'agendada'])))
       .returning({ id: propostas.id });
 
     if (r.length === 0) {
-      throw new ErroNegocio('Só se editam doentes que estão em lista de espera (não agendados).');
+      throw new ErroNegocio('Só se editam propostas em lista de espera ou agendadas.');
     }
 
     await tx
@@ -357,7 +357,7 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
       .values([...patologias.map((nome) => ({ tipo: 'patologia', nome })), ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))])
       .onConflictDoNothing();
 
-    await evento(tx, propostaId, 'em_lista', 'em_lista', userId, 'Proposta editada');
+    await evento(tx, propostaId, atual.estado, atual.estado, userId, 'Proposta editada');
   });
 }
 

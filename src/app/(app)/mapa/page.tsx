@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import MapaSemanal from '@/components/MapaSemanal';
 import NovaSessao from '@/components/NovaSessao';
-import { dadosMapa, equipaDoBloco } from '@/lib/consultas';
+import { dadosMapa, equipaDoBloco, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
+import { ORIGENS } from '@/lib/dominio';
 import { hoje, segundaDaSemana, somarDias } from '@/lib/util';
 
 export default async function Mapa({
@@ -18,7 +19,12 @@ export default async function Mapa({
   }
 
   const segunda = segundaDaSemana(sp.semana ?? hoje());
-  const [mapa, equipa] = await Promise.all([dadosMapa(bloco.id, segunda, bloco.perfil, user.id), equipaDoBloco(bloco.id)]);
+  const [mapa, equipa, prioridades, opcoes] = await Promise.all([
+    dadosMapa(bloco.id, segunda, bloco.perfil, user.id),
+    equipaDoBloco(bloco.id),
+    listarPrioridades(),
+    opcoesDoCatalogo(),
+  ]);
   const gere = bloco.perfil === 'coordenacao' || bloco.perfil === 'admin';
   const q = (semana: string) => `/mapa?bloco=${bloco.id}&semana=${semana}`;
 
@@ -49,6 +55,9 @@ export default async function Mapa({
         perfil={bloco.perfil}
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
         equipa={equipa}
+        origens={ORIGENS}
+        prioridades={prioridades}
+        opcoes={opcoes}
       />
     </>
   );

@@ -12,6 +12,7 @@ import {
   type Resultado,
 } from '@/app/actions';
 import type { SessaoMapa } from '@/lib/consultas';
+import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
 
 type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
@@ -27,12 +28,18 @@ export default function MapaSemanal({
   perfil,
   propostaInicial,
   equipa,
+  origens,
+  prioridades,
+  opcoes,
 }: {
   sessoes: SessaoMapa[];
   emLista: Lista;
   perfil: string;
   propostaInicial: number | null;
   equipa: { id: number; nome: string }[];
+  origens: string[];
+  prioridades: { id: number; nome: string }[];
+  opcoes: { patologias: string[]; intervencoes: string[] };
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, iniciar] = useTransition();
@@ -157,6 +164,7 @@ export default function MapaSemanal({
                       </div>
 
                       <div className="flex gap-3">
+                        {a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
                         {decide && a.estado === 'marcado' && (
                           <button className="text-green-700 hover:underline" onClick={() => correr(() => confirmarMarcacao(a.id))}>
                             Confirmar
