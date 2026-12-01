@@ -135,9 +135,9 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
                   </button>
                   <button
                     className="text-red-600 hover:underline"
-                    onClick={() => window.confirm('Remover este horário? As sessões já geradas mantêm-se.') && executar(() => removerHorario(h.id))}
+                    onClick={() => window.confirm('Apagar este horário? As sessões já geradas mantêm-se (e passam a poder ser editadas e apagadas).') && executar(() => removerHorario(h.id))}
                   >
-                    Remover
+                    Apagar
                   </button>
                 </td>
               </tr>

@@ -127,7 +127,7 @@ export default function MapaSemanal({
                         Reabrir
                       </button>
                     )}
-                    {gere && s.origem === 'avulsa' && (
+                    {gere && !s.modeloSessaoId && (
                       <button
                         className="text-red-600 hover:underline"
                         onClick={() => {

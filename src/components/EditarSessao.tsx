@@ -32,7 +32,7 @@ export default function EditarSessao({ s, equipa }: { s: SessaoMapa; equipa: Pes
         <input type="hidden" name="id" value={s.id} />
         <label className="text-xs text-gray-600">
           Data
-          {s.origem === 'avulsa' ? (
+          {!s.modeloSessaoId ? (
             <input type="date" name="data" defaultValue={s.data} required className={campo + ' block'} />
           ) : (
             <>

@@ -304,7 +304,7 @@ export async function editarSessao(userId: number, id: number, d: Omit<DadosSess
     throw new ErroNegocio('A hora de fim tem de ser depois da de início.');
   }
 
-  if (s.origem !== 'avulsa' && d.data !== s.data) {
+  if (s.modeloSessaoId && d.data !== s.data) {
     throw new ErroNegocio('A data de uma sessão de horário não pode mudar; crie uma sessão avulsa ou liberte esta.');
   }
 
@@ -321,12 +321,12 @@ export async function editarSessao(userId: number, id: number, d: Omit<DadosSess
   await db.update(sessoes).set(d).where(eq(sessoes.id, id));
 }
 
-/** Apaga uma sessão avulsa sem marcações ativas (as canceladas apagam-se com ela). */
+/** Apaga uma sessão avulsa (ou sem horário associado) sem marcações ativas (as canceladas apagam-se com ela). */
 export async function apagarSessao(userId: number, id: number) {
   const s = await carregarSessao(id);
   await exige(userId, s.blocoId, ['coordenacao']);
 
-  if (s.origem !== 'avulsa') {
+  if (s.modeloSessaoId) {
     throw new ErroNegocio('Uma sessão de horário não se apaga (voltava a ser gerada). Use "Libertar" ou desative o horário.');
   }
 

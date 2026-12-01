@@ -119,6 +119,7 @@ export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil
         fim: hhmm(s.fim),
         estado: s.estado,
         origem: s.origem,
+        modeloSessaoId: s.modeloSessaoId,
         cirurgiaoId: s.cirurgiaoId,
         ajudanteId: s.ajudanteId,
         anestesistaId: s.anestesistaId,
