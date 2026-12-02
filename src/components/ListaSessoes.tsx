@@ -130,6 +130,9 @@ export default function ListaSessoes({
                   <div>
                     <div className="font-medium">
                       {s.inicio}–{s.fim}{' '}
+                      <span className="ml-1 rounded bg-indigo-50 px-1.5 py-0.5 text-xs font-medium text-indigo-700">
+                        {s.agendamentos.length} {s.agendamentos.length === 1 ? 'doente' : 'doentes'}
+                      </span>{' '}
                       <span className="text-xs text-gray-500">
                         ({s.duracaoUsadaMin}/{s.duracaoSessaoMin} min)
                       </span>

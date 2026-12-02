@@ -21,7 +21,7 @@ export default async function Sessoes({
   }
 
   const de = sp.de && DATA.test(sp.de) ? sp.de : hoje();
-  let ate = sp.ate && DATA.test(sp.ate) && sp.ate >= de ? sp.ate : somarDias(de, 28);
+  let ate = sp.ate && DATA.test(sp.ate) && sp.ate >= de ? sp.ate : somarDias(de, 90);
 
   if (diasEntre(de, ate) > MAX_DIAS) {
     ate = somarDias(de, MAX_DIAS);
