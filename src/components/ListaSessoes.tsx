@@ -6,6 +6,7 @@ import {
   apagarSessao,
   cancelarMarcacao,
   confirmarMarcacao,
+  desconfirmarMarcacao,
   estadoSessao,
   marcar,
   moverMarcacao,
@@ -363,6 +364,12 @@ export default function ListaSessoes({
                                 )}
                                 {a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
 
+                                {decide && a.estado === 'confirmado' && (
+                                  <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer a confirmação" onClick={() => correr(() => desconfirmarMarcacao(a.id))}>
+                                    <Undo2 />
+                                    Desconfirmar
+                                  </Button>
+                                )}
                                 {decide && a.estado === 'marcado' && (
                                   <Button variant="outline" size="sm" disabled={aEnviar} onClick={() => correr(() => confirmarMarcacao(a.id))}>
                                     <Check />

@@ -326,6 +326,18 @@ export async function confirmar(userId: number, agendamentoId: number) {
   await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId }).where(eq(agendamentos.id, a.ag.id));
 }
 
+/** Reverte uma confirmação: a marcação volta a "marcado". */
+export async function desconfirmar(userId: number, agendamentoId: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
+
+  if (a.ag.estado !== 'confirmado') {
+    throw new ErroNegocio('Só se desfazem confirmações de marcações confirmadas.');
+  }
+
+  await db.update(agendamentos).set({ estado: 'marcado', decididoPor: null }).where(eq(agendamentos.id, a.ag.id));
+}
+
 /** A secretária cancela: o doente volta à lista e o cirurgião é avisado na app. */
 export async function cancelar(userId: number, agendamentoId: number, motivo: string) {
   const a = await carregarAgendamento(agendamentoId);
