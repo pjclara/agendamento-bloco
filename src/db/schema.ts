@@ -15,9 +15,9 @@ import {
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  email: text('email').notNull().unique(),
+  email: text('email').unique(), // vazio = profissional sem acesso à app
   nome: text('nome').notNull(),
-  passwordHash: text('password_hash').notNull(),
+  passwordHash: text('password_hash'),
   ativo: boolean('ativo').notNull().default(true),
   isAdmin: boolean('is_admin').notNull().default(false), // gere utilizadores, perfis e blocos
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
@@ -131,6 +131,9 @@ export const agendamentos = pgTable(
     duracaoMin: smallint('duracao_min').notNull(),
     estado: text('estado').notNull().default('marcado'), // marcado, confirmado, cancelado
     motivoCancelamento: text('motivo_cancelamento'),
+    // equipa deste doente; nulo = a da sessão
+    cirurgiaoId: integer('cirurgiao_id').references(() => users.id, { onDelete: 'set null' }),
+    ajudanteId: integer('ajudante_id').references(() => users.id, { onDelete: 'set null' }),
     marcadoPor: integer('marcado_por').notNull().references(() => users.id),
     decididoPor: integer('decidido_por').references(() => users.id, { onDelete: 'set null' }),
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),

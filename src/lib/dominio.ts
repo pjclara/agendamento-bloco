@@ -3,6 +3,7 @@ import { db, type Tx } from '@/db';
 import {
   agendamentos,
   avisos,
+  blocoUtilizador,
   doentes,
   modelosSessao,
   opcoesClinicas,
@@ -134,10 +135,28 @@ async function minutosUsados(tx: Tx | typeof db, sessaoId: number, excepto?: num
 
 const ERRO_TEMPO = 'A sessão não está aberta ou não tem tempo livre suficiente.';
 
+/** Cirurgião e ajudante deste doente (nulo = os da sessão); têm de pertencer ao bloco. */
+export type EquipaDoente = { cirurgiaoId: number | null; ajudanteId: number | null };
+
+async function validarEquipaDoente(blocoId: number, e: EquipaDoente) {
+  const ids = [e.cirurgiaoId, e.ajudanteId].filter((x): x is number => !!x);
+
+  if (ids.length === 0) {
+    return;
+  }
+
+  const membros = await db.select({ id: blocoUtilizador.userId }).from(blocoUtilizador).where(and(eq(blocoUtilizador.blocoId, blocoId), inArray(blocoUtilizador.userId, ids)));
+
+  if (new Set(membros.map((m) => m.id)).size !== new Set(ids).size) {
+    throw new ErroNegocio('A equipa escolhida tem de pertencer ao bloco.');
+  }
+}
+
 /** O cirurgião marca um doente da lista numa sessão já existente. */
-export async function marcar(userId: number, sessaoId: number, propostaId: number, duracaoMin: number) {
+export async function marcar(userId: number, sessaoId: number, propostaId: number, duracaoMin: number, equipa: EquipaDoente = { cirurgiaoId: null, ajudanteId: null }) {
   const sessao = await carregarSessao(sessaoId);
   await exige(userId, sessao.blocoId, ['cirurgiao', 'coordenacao']);
+  await validarEquipaDoente(sessao.blocoId, equipa);
 
   const [proposta] = await db.select().from(propostas).where(eq(propostas.id, propostaId));
 
@@ -162,6 +181,8 @@ export async function marcar(userId: number, sessaoId: number, propostaId: numbe
       sessaoId: sessao.id,
       ordem: max + 1,
       duracaoMin,
+      cirurgiaoId: equipa.cirurgiaoId,
+      ajudanteId: equipa.ajudanteId,
       marcadoPor: userId,
     });
 
@@ -174,13 +195,22 @@ export async function marcar(userId: number, sessaoId: number, propostaId: numbe
 async function exigeAlteracao(userId: number, a: Awaited<ReturnType<typeof carregarAgendamento>>) {
   const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao']);
 
-  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId) {
+  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId && a.ag.cirurgiaoId !== userId) {
     throw new ErroNegocio('Só o cirurgião da marcação a pode alterar.');
   }
 
   if (a.ag.estado === 'cancelado') {
     throw new ErroNegocio('A marcação já foi cancelada.');
   }
+}
+
+/** Muda o cirurgião e o ajudante de um doente marcado (nulo = os da sessão). */
+export async function alterarEquipaMarcacao(userId: number, agendamentoId: number, equipa: EquipaDoente) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeAlteracao(userId, a);
+  await validarEquipaDoente(a.sessao.blocoId, equipa);
+
+  await db.update(agendamentos).set({ cirurgiaoId: equipa.cirurgiaoId, ajudanteId: equipa.ajudanteId }).where(eq(agendamentos.id, a.ag.id));
 }
 
 /** Muda a sessão ou a duração; volta a "marcado" e a secretária confirma de novo. */

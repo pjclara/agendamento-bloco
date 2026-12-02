@@ -24,6 +24,7 @@ const ROTULO: Record<string, string> = {
   secretariado: 'Secretariado',
   coordenacao: 'Coordenação',
   enfermagem: 'Enfermagem',
+  anestesista: 'Anestesista',
   admin: 'Admin do bloco',
 };
 
@@ -78,11 +79,15 @@ function FormNovo({ blocos, perfis, aoConcluir }: { blocos: Bloco[]; perfis: str
       <Field rotulo="Nome">
         <Input name="nome" required autoComplete="off" />
       </Field>
-      <Field rotulo="Email">
-        <Input name="email" type="email" required autoComplete="off" />
+      <Field rotulo="Email (opcional)">
+        <Input name="email" type="email" autoComplete="off" />
       </Field>
-      <Field rotulo="Palavra-passe" dica="Mínimo de 10 caracteres." className="sm:col-span-2">
-        <Input name="palavra" type="password" required minLength={10} autoComplete="new-password" />
+      <Field
+        rotulo="Palavra-passe"
+        dica="Obrigatória se indicar email (mínimo de 10 caracteres). Sem email, cria-se um profissional sem acesso à app, por exemplo o anestesista."
+        className="sm:col-span-2"
+      >
+        <Input name="palavra" type="password" minLength={10} autoComplete="new-password" />
       </Field>
       <Field rotulo="Bloco (opcional)">
         <SelectBloco blocos={blocos} obrigatorio={false} />
@@ -106,10 +111,14 @@ function FormEditar({ u, eu, aoConcluir }: { u: UtilizadorLinha; eu: boolean; ao
       <Field rotulo="Nome">
         <Input name="nome" defaultValue={u.nome} required />
       </Field>
-      <Field rotulo="Email (usado para entrar)">
-        <Input name="email" type="email" defaultValue={u.email} required autoComplete="off" />
+      <Field rotulo={u.comAcesso ? 'Email (usado para entrar)' : 'Email (opcional)'}>
+        <Input name="email" type="email" defaultValue={u.email ?? ''} required={u.comAcesso} autoComplete="off" />
       </Field>
-      <Field rotulo="Nova palavra-passe" dica="Deixe em branco para manter a atual." className="sm:col-span-2">
+      <Field
+        rotulo={u.comAcesso ? 'Nova palavra-passe' : 'Palavra-passe'}
+        dica={u.comAcesso ? 'Deixe em branco para manter a atual.' : 'Sem acesso à app. Para dar acesso, indique email e palavra-passe.'}
+        className="sm:col-span-2"
+      >
         <Input name="palavra" type="password" minLength={10} autoComplete="new-password" />
       </Field>
       <label className="flex items-center gap-2 text-sm sm:col-span-2">
@@ -175,7 +184,7 @@ export default function GestaoUtilizadores({
   const fechar = () => setDialogo(null);
 
   const q = busca.trim().toLowerCase();
-  const lista = q ? utilizadores.filter((u) => u.nome.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) : utilizadores;
+  const lista = q ? utilizadores.filter((u) => u.nome.toLowerCase().includes(q) || (u.email ?? "").toLowerCase().includes(q)) : utilizadores;
   const alvo = dialogo && dialogo.tipo !== 'novo' ? utilizadores.find((u) => u.id === dialogo.id) : undefined;
 
   return (
@@ -214,9 +223,10 @@ export default function GestaoUtilizadores({
                         </Badge>
                       )}
                       {!u.ativo && <Badge variant="destructive">Inativo</Badge>}
+                      {!u.comAcesso && <Badge variant="muted">Sem acesso à app</Badge>}
                       {eu && <Badge variant="muted">Você</Badge>}
                     </div>
-                    <p className="truncate text-sm text-muted-foreground">{u.email}</p>
+                    <p className="truncate text-sm text-muted-foreground">{u.email ?? 'Sem email'}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {u.acessos.length === 0 && <span className="text-xs text-muted-foreground">Sem acesso a blocos</span>}
                       {u.acessos.map((a) => (

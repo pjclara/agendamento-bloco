@@ -93,12 +93,16 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
 
 /* ---------- Marcações ---------- */
 
-async function marcar_(sessaoId: number, propostaId: number, duracaoMin: number) {
-  return correr((uid) => dom.marcar(uid, sessaoId, propostaId, duracaoMin));
+async function marcar_(sessaoId: number, propostaId: number, duracaoMin: number, cirurgiaoId: number | null = null, ajudanteId: number | null = null) {
+  return correr((uid) => dom.marcar(uid, sessaoId, propostaId, duracaoMin, { cirurgiaoId, ajudanteId }));
 }
 
 async function moverMarcacao_(agendamentoId: number, sessaoId: number, duracaoMin: number) {
   return correr((uid) => dom.mover(uid, agendamentoId, sessaoId, duracaoMin));
+}
+
+async function alterarEquipaMarcacao_(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) => dom.alterarEquipaMarcacao(uid, inteiro(f, 'id'), { cirurgiaoId: inteiroOuNulo(f, 'cirurgiao_id'), ajudanteId: inteiroOuNulo(f, 'ajudante_id') }));
 }
 
 async function retirarMarcacao_(agendamentoId: number) {
@@ -407,4 +411,8 @@ export async function apagarOpcao(...a: Parameters<typeof apagarOpcao_>) {
 
 export async function apagarBloco(...a: Parameters<typeof apagarBloco_>) {
   return sucesso(await apagarBloco_(...a), 'Bloco apagado.');
+}
+
+export async function alterarEquipaMarcacao(...a: Parameters<typeof alterarEquipaMarcacao_>) {
+  return sucesso(await alterarEquipaMarcacao_(...a), 'Equipa do doente guardada.');
 }

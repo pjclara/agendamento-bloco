@@ -67,6 +67,8 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
   const cir = alias(users, 'cir');
   const aju = alias(users, 'aju');
   const ane = alias(users, 'ane');
+  const acir = alias(users, 'acir');
+  const aaju = alias(users, 'aaju');
 
   const linhas = await db
     .select({
@@ -94,6 +96,10 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           duracaoMin: agendamentos.duracaoMin,
           marcadoPor: agendamentos.marcadoPor,
           cirurgiaoProposta: propostas.cirurgiaoId,
+          agCirurgiaoId: agendamentos.cirurgiaoId,
+          agAjudanteId: agendamentos.ajudanteId,
+          agCirurgiao: acir.nome,
+          agAjudante: aaju.nome,
           doente: doentes.nome,
           processo: doentes.numeroProcesso,
           propostaId: propostas.id,
@@ -107,6 +113,8 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
         .from(agendamentos)
         .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
         .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
+        .leftJoin(acir, eq(acir.id, agendamentos.cirurgiaoId))
+        .leftJoin(aaju, eq(aaju.id, agendamentos.ajudanteId))
         .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
         .orderBy(asc(agendamentos.ordem))
     : [];
@@ -158,8 +166,13 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
             prioridadeId: m.prioridadeId,
             duracaoEstimadaMin: m.duracaoEstimadaMin,
           },
+          // equipa deste doente: a própria ou, se não tiver, a da sessão
+          cirurgiaoId: m.agCirurgiaoId,
+          ajudanteId: m.agAjudanteId,
+          cirurgiao: m.agCirurgiao ?? cirurgiao,
+          ajudante: m.agAjudante ?? ajudante,
           editavel: gere || perfil === 'secretariado' || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
-          alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId)),
+          alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId || m.agCirurgiaoId === userId)),
         })),
       };
     }),

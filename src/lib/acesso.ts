@@ -3,7 +3,7 @@ import { db } from '@/db';
 import { blocos, blocoUtilizador } from '@/db/schema';
 import { ErroNegocio } from './util';
 
-export type Perfil = 'cirurgiao' | 'secretariado' | 'coordenacao' | 'enfermagem' | 'admin';
+export type Perfil = 'cirurgiao' | 'secretariado' | 'coordenacao' | 'enfermagem' | 'anestesista' | 'admin';
 
 export type BlocoAcesso = { id: number; nome: string; perfil: Perfil };
 

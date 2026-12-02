@@ -17,7 +17,7 @@ export async function iniciarSessao(email: string, palavraPasse: string): Promis
   const [u] = await db.select().from(users).where(and(eq(users.email, email.trim().toLowerCase()), eq(users.ativo, true)));
 
   // Compara sempre, para não revelar se o email existe pelo tempo de resposta.
-  const hash = u?.passwordHash ?? '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi';
+  const hash = u?.passwordHash ?? '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi'; // sem palavra-passe (profissional sem acesso) nunca entra
   const ok = await bcrypt.compare(palavraPasse, hash);
 
   if (!u || !ok) {
@@ -59,7 +59,7 @@ export async function utilizadorAtual(): Promise<Utilizador | null> {
       .from(users)
       .where(and(eq(users.id, Number(payload.uid)), eq(users.ativo, true)));
 
-    return u ?? null;
+    return u ? { ...u, email: u.email ?? '' } : null;
   } catch {
     return null;
   }

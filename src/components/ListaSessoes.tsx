@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightLeft, CalendarX, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarX, Users, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import {
   apagarSessao,
@@ -21,6 +21,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import type { SessaoMapa } from '@/lib/consultas';
+import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
 import NovaPropostaModal from './NovaPropostaModal';
@@ -61,6 +62,10 @@ export default function ListaSessoes({
   const [proposta, setProposta] = useState<number | null>(propostaInicial);
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
+  const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
+  // equipa própria do doente a marcar (vazio = a da sessão)
+  const [cirDoente, setCirDoente] = useState('');
+  const [ajuDoente, setAjuDoente] = useState('');
   const gere = perfil === 'coordenacao' || perfil === 'admin';
   const decide = gere || perfil === 'secretariado';
   const marca = gere || perfil === 'cirurgiao';
@@ -100,6 +105,26 @@ export default function ListaSessoes({
               </option>
             ))}
           </Select>
+          {escolhida && (
+            <>
+              <Select aria-label="Cirurgião deste doente" value={cirDoente} onChange={(e) => setCirDoente(e.target.value)} className="w-48" title="Cirurgião deste doente">
+                <option value="">Cirurgião: o da sessão</option>
+                {equipa.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+              </Select>
+              <Select aria-label="Ajudante deste doente" value={ajuDoente} onChange={(e) => setAjuDoente(e.target.value)} className="w-48" title="Ajudante deste doente">
+                <option value="">Ajudante: o da sessão</option>
+                {equipa.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+              </Select>
+            </>
+          )}
           <NovaPropostaModal blocoId={blocoId} origens={origens} prioridades={prioridades} opcoes={opcoes} aoCriar={(id) => setProposta(id)} />
           {escolhida ? (
             <span className="text-sm text-muted-foreground">
@@ -210,7 +235,18 @@ export default function ListaSessoes({
 
                           <div className="flex items-center gap-1">
                             {marca && s.estado === 'aberta' && proposta && (
-                              <Button size="sm" disabled={aEnviar} onClick={() => correr(() => marcar(s.id, proposta, escolhida?.duracaoEstimadaMin ?? 60))}>
+                              <Button size="sm" disabled={aEnviar} onClick={() =>
+                                  correr(async () => {
+                                    const r = await marcar(s.id, proposta, escolhida?.duracaoEstimadaMin ?? 60, cirDoente ? Number(cirDoente) : null, ajuDoente ? Number(ajuDoente) : null);
+
+                                    if (!r?.erro) {
+                                      setCirDoente('');
+                                      setAjuDoente('');
+                                    }
+
+                                    return r;
+                                  })
+                                }>
                                 Marcar aqui
                               </Button>
                             )}
@@ -271,10 +307,29 @@ export default function ListaSessoes({
                                   <div className="text-xs text-muted-foreground">
                                     Proc. {a.processo} · {a.intervencao} · {a.duracaoMin} min
                                   </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                                    <span className="flex items-center gap-1" title="Cirurgião deste doente">
+                                      <Stethoscope className="size-3" />
+                                      {a.cirurgiao}
+                                    </span>
+                                    {a.ajudante && (
+                                      <span className="flex items-center gap-1" title="Ajudante deste doente">
+                                        <UserRound className="size-3" />
+                                        {a.ajudante}
+                                      </span>
+                                    )}
+                                    {(a.cirurgiaoId || a.ajudanteId) && <Badge variant="outline">equipa própria</Badge>}
+                                  </div>
                                 </div>
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1">
+                                {a.alteravel && s.estado === 'aberta' && (
+                                  <Button variant="ghost" size="sm" title="Cirurgião e ajudante deste doente" aria-label={`Equipa de ${a.doente}`} onClick={() => setEquipaDe({ sessao: s, agendamento: a })}>
+                                    <Users />
+                                    <span className="hidden 2xl:inline">Equipa</span>
+                                  </Button>
+                                )}
                                 {a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
 
                                 {decide && a.estado === 'marcado' && (
@@ -326,6 +381,7 @@ export default function ListaSessoes({
       )}
 
       <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
+      <EditarEquipaMarcacao alvo={equipaDe} equipa={equipa} aoFechar={() => setEquipaDe(null)} />
       <EditarSessao s={aEditar} equipa={equipa} aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
     </div>
   );
