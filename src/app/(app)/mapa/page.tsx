@@ -89,6 +89,7 @@ export default async function Sessoes({
         emLista={mapa.emLista}
         perfil={bloco.perfil}
         blocoId={bloco.id}
+        meuId={user.id}
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
         hoje={hoje()}
         equipa={equipa}

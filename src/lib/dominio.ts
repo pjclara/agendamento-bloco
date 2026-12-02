@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { db, type Tx } from '@/db';
 import {
   agendamentos,
@@ -202,6 +202,54 @@ async function exigeAlteracao(userId: number, a: Awaited<ReturnType<typeof carre
   if (a.ag.estado === 'cancelado') {
     throw new ErroNegocio('A marcação já foi cancelada.');
   }
+}
+
+/**
+ * Reverte um cancelamento: o doente volta à sessão, "marcado" (a secretária confirma de novo).
+ * Só se o doente ainda estiver em lista e a sessão estiver aberta e com tempo livre.
+ */
+export async function reporMarcacao(userId: number, agendamentoId: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao', 'secretariado']);
+
+  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId && a.ag.cirurgiaoId !== userId) {
+    throw new ErroNegocio('Só o cirurgião da marcação a pode repor.');
+  }
+
+  if (a.ag.estado !== 'cancelado') {
+    throw new ErroNegocio('Só se repõem marcações canceladas.');
+  }
+
+  if (a.proposta.estado !== 'em_lista') {
+    throw new ErroNegocio('O doente já não está em lista de espera (foi agendado de novo ou retirado).');
+  }
+
+  await db.transaction(async (tx) => {
+    const usado = await minutosUsados(tx, a.sessao.id);
+
+    if (a.sessao.estado !== 'aberta' || usado + a.ag.duracaoMin > minutosEntre(a.sessao.inicio, a.sessao.fim)) {
+      throw new ErroNegocio(ERRO_TEMPO);
+    }
+
+    const [{ max }] = await tx
+      .select({ max: sql<number>`coalesce(max(${agendamentos.ordem}), 0)::int` })
+      .from(agendamentos)
+      .where(and(eq(agendamentos.sessaoId, a.sessao.id), ne(agendamentos.estado, 'cancelado')));
+
+    await tx
+      .update(agendamentos)
+      .set({ estado: 'marcado', motivoCancelamento: null, decididoPor: null, ordem: max + 1 })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, 'em_lista', 'agendada', userId, 'Cancelamento revertido');
+
+    // o aviso de cancelamento deixa de fazer sentido
+    await tx
+      .update(avisos)
+      .set({ lidoEm: sql`now()` })
+      .where(and(eq(avisos.tipo, 'marcacao_cancelada'), isNull(avisos.lidoEm), sql`${avisos.dados}->>'agendamentoId' = ${String(a.ag.id)}`));
+  });
 }
 
 /** Muda o cirurgião e o ajudante de um doente marcado (nulo = os da sessão). */

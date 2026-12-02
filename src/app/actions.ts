@@ -105,6 +105,10 @@ async function alterarEquipaMarcacao_(_: Resultado, f: FormData): Promise<Result
   return correr((uid) => dom.alterarEquipaMarcacao(uid, inteiro(f, 'id'), { cirurgiaoId: inteiroOuNulo(f, 'cirurgiao_id'), ajudanteId: inteiroOuNulo(f, 'ajudante_id') }));
 }
 
+async function reporMarcacao_(agendamentoId: number) {
+  return correr((uid) => dom.reporMarcacao(uid, agendamentoId));
+}
+
 async function retirarMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.retirar(uid, agendamentoId));
 }
@@ -415,4 +419,8 @@ export async function apagarBloco(...a: Parameters<typeof apagarBloco_>) {
 
 export async function alterarEquipaMarcacao(...a: Parameters<typeof alterarEquipaMarcacao_>) {
   return sucesso(await alterarEquipaMarcacao_(...a), 'Equipa do doente guardada.');
+}
+
+export async function reporMarcacao(...a: Parameters<typeof reporMarcacao_>) {
+  return sucesso(await reporMarcacao_(...a), 'Cancelamento revertido: o doente voltou à sessão.');
 }

@@ -94,6 +94,7 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           ordem: agendamentos.ordem,
           estado: agendamentos.estado,
           duracaoMin: agendamentos.duracaoMin,
+          motivo: agendamentos.motivoCancelamento,
           marcadoPor: agendamentos.marcadoPor,
           cirurgiaoProposta: propostas.cirurgiaoId,
           agCirurgiaoId: agendamentos.cirurgiaoId,
@@ -115,7 +116,7 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
         .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
         .leftJoin(acir, eq(acir.id, agendamentos.cirurgiaoId))
         .leftJoin(aaju, eq(aaju.id, agendamentos.ajudanteId))
-        .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+        .where(inArray(agendamentos.sessaoId, ids))
         .orderBy(asc(agendamentos.ordem))
     : [];
 
@@ -123,9 +124,41 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
 
   const sessoesMapa = await Promise.all(
     linhas
-      .filter(({ s }) => !soMarcadas || marcacoes.some((m) => m.sessaoId === s.id))
+      .filter(({ s }) => !soMarcadas || marcacoes.some((m) => m.sessaoId === s.id && m.estado !== 'cancelado'))
       .map(async ({ s, cirurgiao, ajudante, anestesista }) => {
-      const dela = marcacoes.filter((m) => m.sessaoId === s.id);
+      const todas = marcacoes.filter((m) => m.sessaoId === s.id);
+      const dela = todas.filter((m) => m.estado !== 'cancelado');
+      const canceladas = todas.filter((m) => m.estado === 'cancelado');
+      const linha = (m: (typeof marcacoes)[number]) => ({
+        id: m.id,
+        ordem: m.ordem,
+        estado: m.estado,
+        duracaoMin: m.duracaoMin,
+        doente: m.doente,
+        processo: m.processo,
+        intervencao: m.intervencao,
+        proposta: {
+          id: m.propostaId,
+          doente: m.doente,
+          origem: m.origem,
+          patologia: m.patologia,
+          intervencao: m.intervencao,
+          regime: m.regime,
+          prioridadeId: m.prioridadeId,
+          duracaoEstimadaMin: m.duracaoEstimadaMin,
+        },
+        // equipa deste doente: a própria ou, se não tiver, a da sessão
+        motivo: m.motivo,
+        cirurgiaoId: m.agCirurgiaoId,
+        ajudanteId: m.agAjudanteId,
+        // cirurgião efetivo (do doente ou, se não tiver, o da sessão): dá a cor da linha
+        corId: m.agCirurgiaoId ?? s.cirurgiaoId,
+        cirurgiao: m.agCirurgiao ?? cirurgiao,
+        ajudante: m.agAjudante ?? ajudante,
+        editavel: gere || perfil === 'secretariado' || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
+        alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId || m.agCirurgiaoId === userId)),
+      });
+
       const conflitos =
         s.estado === 'aberta'
           ? await procurarSessoes({ data: s.data, inicio: s.inicio, fim: s.fim, ids: equipaIds(s), ignorar: s.id })
@@ -148,32 +181,8 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
         duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
         duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
         conflitos: conflitos.map((c) => descreve([c])),
-        agendamentos: dela.map((m) => ({
-          id: m.id,
-          ordem: m.ordem,
-          estado: m.estado,
-          duracaoMin: m.duracaoMin,
-          doente: m.doente,
-          processo: m.processo,
-          intervencao: m.intervencao,
-          proposta: {
-            id: m.propostaId,
-            doente: m.doente,
-            origem: m.origem,
-            patologia: m.patologia,
-            intervencao: m.intervencao,
-            regime: m.regime,
-            prioridadeId: m.prioridadeId,
-            duracaoEstimadaMin: m.duracaoEstimadaMin,
-          },
-          // equipa deste doente: a própria ou, se não tiver, a da sessão
-          cirurgiaoId: m.agCirurgiaoId,
-          ajudanteId: m.agAjudanteId,
-          cirurgiao: m.agCirurgiao ?? cirurgiao,
-          ajudante: m.agAjudante ?? ajudante,
-          editavel: gere || perfil === 'secretariado' || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
-          alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId || m.agCirurgiaoId === userId)),
-        })),
+        agendamentos: dela.map(linha),
+        canceladas: canceladas.map(linha),
       };
     }),
   );

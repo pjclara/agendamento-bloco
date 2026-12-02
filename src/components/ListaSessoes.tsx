@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightLeft, CalendarX, Users, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarX, Users, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import {
   apagarSessao,
@@ -9,6 +9,7 @@ import {
   estadoSessao,
   marcar,
   moverMarcacao,
+  reporMarcacao,
   retirarMarcacao,
   type Resultado,
 } from '@/app/actions';
@@ -20,6 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
+import { corCirurgiao } from '@/lib/cor';
 import type { SessaoMapa } from '@/lib/consultas';
 import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
 import EditarProposta from './EditarProposta';
@@ -40,6 +42,7 @@ export default function ListaSessoes({
   emLista,
   perfil,
   blocoId,
+  meuId,
   propostaInicial,
   hoje,
   equipa,
@@ -51,6 +54,8 @@ export default function ListaSessoes({
   emLista: Lista;
   perfil: string;
   blocoId: number;
+  /** utilizador com sessão iniciada */
+  meuId: number;
   propostaInicial: number | null;
   hoje: string;
   equipa: { id: number; nome: string }[];
@@ -64,7 +69,9 @@ export default function ListaSessoes({
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
   const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
   // equipa própria do doente a marcar (vazio = a da sessão)
-  const [cirDoente, setCirDoente] = useState('');
+  // por omissão, o cirurgião de cada doente é o utilizador com sessão iniciada (se for cirurgião do bloco)
+  const porOmissaoCir = perfil === 'cirurgiao' && equipa.some((p) => p.id === meuId) ? String(meuId) : '';
+  const [cirDoente, setCirDoente] = useState(porOmissaoCir);
   const [ajuDoente, setAjuDoente] = useState('');
   const gere = perfil === 'coordenacao' || perfil === 'admin';
   const decide = gere || perfil === 'secretariado';
@@ -176,6 +183,25 @@ export default function ListaSessoes({
               <section key={dia} role="tabpanel" className="animar-fade space-y-3">
                 <h2 className="text-sm font-medium text-muted-foreground first-letter:uppercase">{rotuloDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
 
+                {(() => {
+                  const cirurgioes = new Map<number, string>();
+
+                  sessoes
+                    .filter((x) => x.data === dia)
+                    .forEach((x) => x.agendamentos.forEach((a) => cirurgioes.set(a.corId, a.cirurgiao)));
+
+                  return cirurgioes.size > 1 ? (
+                    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Cores por cirurgião">
+                      {[...cirurgioes].map(([id, nome]) => (
+                        <li key={id} className="flex items-center gap-1.5">
+                          <span className="size-2.5 rounded-full" style={{ backgroundColor: corCirurgiao(id).forte }} />
+                          {nome}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null;
+                })()}
+
                 {sessoes
                   .filter((s) => s.data === dia)
                   .map((s) => {
@@ -240,7 +266,7 @@ export default function ListaSessoes({
                                     const r = await marcar(s.id, proposta, escolhida?.duracaoEstimadaMin ?? 60, cirDoente ? Number(cirDoente) : null, ajuDoente ? Number(ajuDoente) : null);
 
                                     if (!r?.erro) {
-                                      setCirDoente('');
+                                      setCirDoente(porOmissaoCir);
                                       setAjuDoente('');
                                     }
 
@@ -296,7 +322,12 @@ export default function ListaSessoes({
                           {s.agendamentos.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground">Sem doentes marcados.</li>}
 
                           {s.agendamentos.map((a) => (
-                            <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                            <li
+                              key={a.id}
+                              className="flex flex-wrap items-center justify-between gap-3 border-l-4 px-4 py-3 text-sm"
+                              style={{ borderLeftColor: corCirurgiao(a.corId).forte, backgroundColor: corCirurgiao(a.corId).suave }}
+                              title={`Cirurgião: ${a.cirurgiao}`}
+                            >
                               <div className="flex min-w-0 items-center gap-3">
                                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground">{a.ordem}</span>
                                 <div className="min-w-0">
@@ -372,6 +403,30 @@ export default function ListaSessoes({
                             </li>
                           ))}
                         </ul>
+
+                        {s.canceladas.length > 0 && (
+                          <details className="border-t text-sm">
+                            <summary className="cursor-pointer select-none px-4 py-2 text-muted-foreground hover:text-foreground">Canceladas ({s.canceladas.length})</summary>
+                            <ul className="divide-y border-t">
+                              {s.canceladas.map((a) => (
+                                <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                                  <div className="min-w-0">
+                                    <div className="font-medium text-muted-foreground line-through">{a.doente}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      Proc. {a.processo} · {a.duracaoMin} min{a.motivo ? ` · Motivo: ${a.motivo}` : ''}
+                                    </div>
+                                  </div>
+                                  {(decide || a.alteravel) && s.estado === 'aberta' && (
+                                    <Button variant="outline" size="sm" disabled={aEnviar} onClick={() => correr(() => reporMarcacao(a.id))}>
+                                      <Undo2 />
+                                      Repor marcação
+                                    </Button>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
                       </Card>
                     );
                   })}

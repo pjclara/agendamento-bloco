@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
+import { corCirurgiao } from '@/lib/cor';
 
 export type LinhaLista = {
   id: number;
@@ -22,6 +23,7 @@ export type LinhaLista = {
   prioridade: string;
   prioridadeId: number;
   cirurgiao: string;
+  cirurgiaoId: number;
   duracaoEstimadaMin: number | null;
   diasEmLista: number;
   /** o utilizador pode editar/retirar esta proposta */
@@ -171,7 +173,12 @@ export default function ListaEsperaTabela({
                       <div className="text-xs text-muted-foreground">{l.patologia}</div>
                     </td>
                     <td className="px-4 py-3">{REGIME[l.regime] ?? l.regime}</td>
-                    <td className="whitespace-nowrap px-4 py-3">{l.cirurgiao}</td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <span className="inline-flex items-center gap-2">
+                        <span className="size-2.5 rounded-full" style={{ backgroundColor: corCirurgiao(l.cirurgiaoId).forte }} />
+                        {l.cirurgiao}
+                      </span>
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       <span className={l.diasEmLista > 90 ? 'font-medium text-destructive' : ''}>{l.diasEmLista} d</span>
                     </td>
