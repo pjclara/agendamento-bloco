@@ -73,6 +73,8 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
         regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
         prioridadeId: inteiro(f, 'prioridade_id'),
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
+        notas: texto(f, 'notas'),
+        dataLimite: texto(f, 'data_limite') || null,
       });
     },
     ['/lista', '/mapa'],
@@ -109,6 +111,21 @@ async function desconfirmarMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.desconfirmar(uid, agendamentoId));
 }
 
+async function registarCirurgia_(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) =>
+    dom.registarCirurgia(uid, inteiro(f, 'id'), {
+      intervencoes: f.getAll('intervencao').map(String),
+      cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+      ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+      anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
+    }),
+  ['/mapa', '/lista', '/operados']);
+}
+
+async function desfazerCirurgia_(agendamentoId: number) {
+  return correr((uid) => dom.desfazerCirurgia(uid, agendamentoId), ['/mapa', '/lista', '/operados']);
+}
+
 async function reporMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.reporMarcacao(uid, agendamentoId));
 }
@@ -143,6 +160,8 @@ async function editarProposta_(_: Resultado, f: FormData): Promise<Resultado> {
         regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
         prioridadeId: inteiro(f, 'prioridade_id'),
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
+        notas: texto(f, 'notas'),
+        dataLimite: texto(f, 'data_limite') || null,
       }),
     ['/lista', '/mapa'],
   );
@@ -431,4 +450,12 @@ export async function reporMarcacao(...a: Parameters<typeof reporMarcacao_>) {
 
 export async function desconfirmarMarcacao(...a: Parameters<typeof desconfirmarMarcacao_>) {
   return sucesso(await desconfirmarMarcacao_(...a), 'Confirmação desfeita: a marcação voltou a “marcado”.');
+}
+
+export async function registarCirurgia(...a: Parameters<typeof registarCirurgia_>) {
+  return sucesso(await registarCirurgia_(...a), 'Cirurgia registada: o doente saiu da lista de espera.');
+}
+
+export async function desfazerCirurgia(...a: Parameters<typeof desfazerCirurgia_>) {
+  return sucesso(await desfazerCirurgia_(...a), 'Registo da cirurgia desfeito.');
 }

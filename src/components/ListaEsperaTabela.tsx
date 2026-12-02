@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarPlus, ClipboardList, SearchX, X } from 'lucide-react';
+import { CalendarPlus, ClipboardList, SearchX, StickyNote, X } from 'lucide-react';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import EditarProposta from '@/components/EditarProposta';
@@ -25,12 +25,33 @@ export type LinhaLista = {
   cirurgiao: string;
   cirurgiaoId: number;
   duracaoEstimadaMin: number | null;
+  notas: string | null;
+  dataLimite: string | null;
+  /** dias até ao limite do SIGIC (negativo = ultrapassado) */
+  diasParaLimite: number | null;
   diasEmLista: number;
   /** o utilizador pode editar/retirar esta proposta */
   gere: boolean;
 };
 
 const POR_PAGINA = 15;
+const dataCurta = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+/** Limite do SIGIC: vermelho se ultrapassado, amarelo nos 30 dias finais. */
+function Limite({ l }: { l: LinhaLista }) {
+  if (!l.dataLimite || l.diasParaLimite === null) {
+    return null;
+  }
+
+  const d = l.diasParaLimite;
+  const texto = d < 0 ? `ultrapassado há ${-d} d` : d === 0 ? 'termina hoje' : `faltam ${d} d`;
+
+  return (
+    <Badge variant={d < 0 ? 'destructive' : d <= 30 ? 'warning' : 'muted'} title={`Limite do SIGIC: ${dataCurta(l.dataLimite)}`}>
+      Limite {dataCurta(l.dataLimite)} · {texto}
+    </Badge>
+  );
+}
 const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
 const TOM: Record<string, 'destructive' | 'warning' | 'muted'> = { Urgente: 'destructive', Prioritário: 'warning', Normal: 'muted' };
 
@@ -171,6 +192,17 @@ export default function ListaEsperaTabela({
                     <td className="max-w-sm px-4 py-3">
                       <div>{l.intervencao}</div>
                       <div className="text-xs text-muted-foreground">{l.patologia}</div>
+                      {l.dataLimite && (
+                        <div className="mt-1">
+                          <Limite l={l} />
+                        </div>
+                      )}
+                      {l.notas && (
+                        <div className="mt-1 flex items-start gap-1 text-xs text-muted-foreground" title={l.notas}>
+                          <StickyNote className="mt-0.5 size-3 shrink-0" />
+                          <span className="line-clamp-2 whitespace-pre-line">{l.notas}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">{REGIME[l.regime] ?? l.regime}</td>
                     <td className="whitespace-nowrap px-4 py-3">
@@ -203,6 +235,13 @@ export default function ListaEsperaTabela({
                   <Badge variant={TOM[l.prioridade] ?? 'muted'}>{l.prioridade}</Badge>
                 </div>
                 <p className="text-sm">{l.intervencao}</p>
+                {l.dataLimite && <Limite l={l} />}
+                {l.notas && (
+                  <p className="flex items-start gap-1 text-xs text-muted-foreground">
+                    <StickyNote className="mt-0.5 size-3 shrink-0" />
+                    <span className="whitespace-pre-line">{l.notas}</span>
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground">
                   {l.patologia} · {REGIME[l.regime] ?? l.regime} · {l.cirurgiao} · {l.diasEmLista} dias em lista
                 </p>

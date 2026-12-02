@@ -70,6 +70,8 @@ export const propostas = pgTable(
     prioridadeId: integer('prioridade_id').notNull().references(() => prioridades.id),
     dataInscricao: date('data_inscricao', { mode: 'string' }).notNull(),
     duracaoEstimadaMin: smallint('duracao_estimada_min'),
+    notas: text('notas'),
+    dataLimite: date('data_limite', { mode: 'string' }), // limite do SIGIC (só nas propostas dessa origem)
     estado: text('estado').notNull().default('em_lista'), // rascunho, em_lista, agendada, realizada, cancelada, retirada
     criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -129,8 +131,15 @@ export const agendamentos = pgTable(
     ordem: smallint('ordem').notNull().default(1),
     horaPrevista: time('hora_prevista'),
     duracaoMin: smallint('duracao_min').notNull(),
-    estado: text('estado').notNull().default('marcado'), // marcado, confirmado, cancelado
+    estado: text('estado').notNull().default('marcado'), // marcado, confirmado, operado, cancelado
     motivoCancelamento: text('motivo_cancelamento'),
+    // confirmação de que o doente foi operado: o que realmente aconteceu
+    realizadaEm: timestamp('realizada_em', { withTimezone: true }),
+    realizadaPor: integer('realizada_por').references(() => users.id, { onDelete: 'set null' }),
+    intervencaoRealizada: text('intervencao_realizada'),
+    cirurgiaoRealId: integer('cirurgiao_real_id').references(() => users.id, { onDelete: 'set null' }),
+    ajudanteRealId: integer('ajudante_real_id').references(() => users.id, { onDelete: 'set null' }),
+    anestesistaRealId: integer('anestesista_real_id').references(() => users.id, { onDelete: 'set null' }),
     // equipa deste doente; nulo = a da sessão
     cirurgiaoId: integer('cirurgiao_id').references(() => users.id, { onDelete: 'set null' }),
     ajudanteId: integer('ajudante_id').references(() => users.id, { onDelete: 'set null' }),

@@ -1,12 +1,13 @@
 'use client';
 
 import { LoaderCircle } from 'lucide-react';
-import { useActionState, useEffect, useId } from 'react';
+import { useActionState, useEffect, useId, useState } from 'react';
 import { criarProposta } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
@@ -29,6 +30,7 @@ export default function FormProposta({
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
   useToastEstado(estado);
   const listaOrigens = useId();
+  const [origem, setOrigem] = useState('');
 
   useEffect(() => {
     if (estado?.id && onCriada) {
@@ -50,7 +52,7 @@ export default function FormProposta({
         <Input name="numero_processo" required autoComplete="off" />
       </Field>
       <Field rotulo="Origem">
-        <Input name="origem" required list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />
+        <Input name="origem" required list={listaOrigens} value={origem} onChange={(e) => setOrigem(e.target.value)} placeholder="Escolher ou escrever uma nova…" />
         <datalist id={listaOrigens}>
           {origens.map((o) => (
             <option key={o} value={o} />
@@ -82,6 +84,15 @@ export default function FormProposta({
       </Field>
       <Field rotulo="Duração estimada (min)">
         <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} />
+      </Field>
+
+      {origem.trim().toLowerCase() === 'sigic' && (
+        <Field rotulo="Limite do SIGIC" dica="Data limite para operar este doente.">
+          <Input name="data_limite" type="date" />
+        </Field>
+      )}
+      <Field rotulo="Notas" className="sm:col-span-2">
+        <Textarea name="notas" placeholder="Observações sobre esta proposta (opcional)" />
       </Field>
 
       <div className="flex justify-end sm:col-span-2">

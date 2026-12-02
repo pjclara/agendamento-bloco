@@ -1,12 +1,13 @@
 'use client';
 
-import { ArrowRightLeft, CalendarX, Users, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
+import { ArrowRightLeft, CalendarX, Users, ClipboardCheck, StickyNote, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
 import { useState, useTransition } from 'react';
 import {
   apagarSessao,
   cancelarMarcacao,
   confirmarMarcacao,
   desconfirmarMarcacao,
+  desfazerCirurgia,
   estadoSessao,
   marcar,
   moverMarcacao,
@@ -28,6 +29,7 @@ import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
 import NovaPropostaModal from './NovaPropostaModal';
+import RegistarCirurgia from './RegistarCirurgia';
 import { mostrarResultado } from './Toast';
 
 type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
@@ -69,6 +71,7 @@ export default function ListaSessoes({
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
   const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
+  const [operarDe, setOperarDe] = useState<AlvoEquipa | null>(null);
   // equipa própria do doente a marcar (vazio = a da sessão)
   // por omissão, o cirurgião de cada doente é o utilizador com sessão iniciada (se for cirurgião do bloco)
   const porOmissaoCir = perfil === 'cirurgiao' && equipa.some((p) => p.id === meuId) ? String(meuId) : '';
@@ -334,11 +337,39 @@ export default function ListaSessoes({
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium">{a.doente}</span>
-                                    <Badge variant={a.estado === 'confirmado' ? 'success' : 'warning'}>{a.estado === 'confirmado' ? 'Confirmado' : 'Marcado'}</Badge>
+                                    <Badge variant={a.estado === 'operado' ? 'default' : a.estado === 'confirmado' ? 'success' : 'warning'}>
+                                      {a.estado === 'operado' ? 'Operado' : a.estado === 'confirmado' ? 'Confirmado' : 'Marcado'}
+                                    </Badge>
                                   </div>
                                   <div className="text-xs text-muted-foreground">
                                     Proc. {a.processo} · {a.intervencao} · {a.duracaoMin} min
                                   </div>
+                                  {(a.proposta.dataLimite || a.proposta.notas) && (
+                                    <div className="mt-0.5 space-y-0.5 text-xs">
+                                      {a.proposta.dataLimite && a.estado !== 'operado' && (() => {
+                                        const dias = Math.round((Date.parse(a.proposta.dataLimite + 'T00:00:00Z') - Date.parse(hoje + 'T00:00:00Z')) / 86_400_000);
+
+                                        return (
+                                          <Badge variant={dias < 0 ? 'destructive' : dias <= 30 ? 'warning' : 'muted'}>
+                                            Limite SIGIC {new Date(a.proposta.dataLimite + 'T12:00:00').toLocaleDateString('pt-PT')} · {dias < 0 ? `ultrapassado há ${-dias} d` : dias === 0 ? 'termina hoje' : `faltam ${dias} d`}
+                                          </Badge>
+                                        );
+                                      })()}
+                                      {a.proposta.notas && (
+                                        <p className="flex items-start gap-1 text-muted-foreground">
+                                          <StickyNote className="mt-0.5 size-3 shrink-0" />
+                                          <span className="whitespace-pre-line">{a.proposta.notas}</span>
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                  {a.realizada && (
+                                    <div className="mt-0.5 text-xs">
+                                      <span className="font-medium">Realizado:</span> {a.realizada.intervencao} · cir. {a.realizada.cirurgiao ?? '—'}
+                                      {a.realizada.ajudante && ` · aj. ${a.realizada.ajudante}`}
+                                      {a.realizada.anestesista && ` · anest. ${a.realizada.anestesista}`}
+                                    </div>
+                                  )}
                                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
                                     <span className="flex items-center gap-1" title="Cirurgião deste doente">
                                       <Stethoscope className="size-3" />
@@ -356,13 +387,25 @@ export default function ListaSessoes({
                               </div>
 
                               <div className="flex flex-wrap items-center gap-1">
-                                {a.alteravel && s.estado === 'aberta' && (
+                                {(decide || a.alteravel) && a.estado !== 'operado' && s.data <= hoje && (
+                                  <Button size="sm" disabled={aEnviar} onClick={() => setOperarDe({ sessao: s, agendamento: a })}>
+                                    <ClipboardCheck />
+                                    Confirmar cirurgia
+                                  </Button>
+                                )}
+                                {(decide || a.alteravel) && a.estado === 'operado' && (
+                                  <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer o registo da cirurgia" onClick={() => correr(() => desfazerCirurgia(a.id))}>
+                                    <Undo2 />
+                                    Desfazer
+                                  </Button>
+                                )}
+                                {a.estado !== 'operado' && a.alteravel && s.estado === 'aberta' && (
                                   <Button variant="ghost" size="sm" title="Cirurgião e ajudante deste doente" aria-label={`Equipa de ${a.doente}`} onClick={() => setEquipaDe({ sessao: s, agendamento: a })}>
                                     <Users />
                                     <span className="hidden 2xl:inline">Equipa</span>
                                   </Button>
                                 )}
-                                {a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
+                                {a.estado !== 'operado' && a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
 
                                 {decide && a.estado === 'confirmado' && (
                                   <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer a confirmação" onClick={() => correr(() => desconfirmarMarcacao(a.id))}>
@@ -377,7 +420,7 @@ export default function ListaSessoes({
                                   </Button>
                                 )}
 
-                                {a.alteravel && s.estado === 'aberta' && (
+                                {a.estado !== 'operado' && a.alteravel && s.estado === 'aberta' && (
                                   <>
                                     <MoverPara sessoes={sessoes} atual={s.id} onMover={(sid) => correr(() => moverMarcacao(a.id, sid, a.duracaoMin))} />
                                     <Button variant="ghost" size="sm" disabled={aEnviar} onClick={() => correr(() => retirarMarcacao(a.id))}>
@@ -386,7 +429,7 @@ export default function ListaSessoes({
                                   </>
                                 )}
 
-                                {decide && (
+                                {decide && a.estado !== 'operado' && (
                                   <Button
                                     variant="ghost"
                                     size="sm"
@@ -443,6 +486,7 @@ export default function ListaSessoes({
       )}
 
       <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
+      <RegistarCirurgia alvo={operarDe} equipa={equipa} intervencoes={opcoes.intervencoes} aoFechar={() => setOperarDe(null)} />
       <EditarEquipaMarcacao alvo={equipaDe} equipa={equipa} aoFechar={() => setEquipaDe(null)} />
       <EditarSessao s={aEditar} equipa={equipa} aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
     </div>

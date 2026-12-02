@@ -31,10 +31,28 @@ export type NovaProposta = {
   regime: 'ambulatorio' | 'internado';
   prioridadeId: number;
   duracaoEstimadaMin: number | null;
+  notas: string;
+  /** data limite do SIGIC (AAAA-MM-DD); ignorada se a origem não for SIGIC */
+  dataLimite: string | null;
 };
 
 /** Valores únicos, aparados e sem ";" (separador de múltiplos valores). */
 const limpar = (v: string[]) => [...new Set(v.map((x) => x.replaceAll(';', ',').trim()).filter(Boolean))];
+
+const ehSigic = (origem: string) => origem.trim().toLowerCase() === 'sigic';
+
+/** Data limite válida, e só para propostas do SIGIC. */
+function limiteSigic(origem: string, data: string | null): string | null {
+  if (!data || !ehSigic(origem)) {
+    return null;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || Number.isNaN(Date.parse(data))) {
+    throw new ErroNegocio('Data limite inválida.');
+  }
+
+  return data;
+}
 
 /** Registo na consulta: cria (ou reaproveita) o doente e inscreve em lista. */
 export async function criarProposta(userId: number, d: NovaProposta): Promise<number> {
@@ -80,6 +98,8 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
         regime: d.regime,
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
+        notas: d.notas.trim() || null,
+        dataLimite: limiteSigic(origem, d.dataLimite),
         estado: 'em_lista',
       })
       .returning({ id: propostas.id });
@@ -201,6 +221,10 @@ async function exigeAlteracao(userId: number, a: Awaited<ReturnType<typeof carre
 
   if (a.ag.estado === 'cancelado') {
     throw new ErroNegocio('A marcação já foi cancelada.');
+  }
+
+  if (a.ag.estado === 'operado') {
+    throw new ErroNegocio('O doente já foi operado: desfaça primeiro o registo da cirurgia.');
   }
 }
 
@@ -326,6 +350,101 @@ export async function confirmar(userId: number, agendamentoId: number) {
   await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId }).where(eq(agendamentos.id, a.ag.id));
 }
 
+/** O que realmente aconteceu na cirurgia. */
+export type CirurgiaRealizada = { intervencoes: string[]; cirurgiaoId: number; ajudanteId: number | null; anestesistaId: number | null };
+
+async function exigeGestaoDaCirurgia(userId: number, a: Awaited<ReturnType<typeof carregarAgendamento>>) {
+  const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao', 'secretariado']);
+
+  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId && a.ag.cirurgiaoId !== userId) {
+    throw new ErroNegocio('Só o cirurgião do doente pode registar a cirurgia.');
+  }
+}
+
+/**
+ * No dia da sessão (ou depois): confirma que o doente foi operado, com a equipa e a intervenção realmente feitas.
+ * O doente sai da lista de espera (proposta "realizada").
+ */
+export async function registarCirurgia(userId: number, agendamentoId: number, d: CirurgiaRealizada) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeGestaoDaCirurgia(userId, a);
+
+  if (a.ag.estado === 'operado') {
+    throw new ErroNegocio('Este doente já está registado como operado.');
+  }
+
+  if (a.ag.estado === 'cancelado') {
+    throw new ErroNegocio('A marcação foi cancelada.');
+  }
+
+  if (a.sessao.data > hoje()) {
+    throw new ErroNegocio('Só se confirma a cirurgia a partir do dia da sessão.');
+  }
+
+  const intervencoes = limpar(d.intervencoes);
+
+  if (intervencoes.length === 0) {
+    throw new ErroNegocio('Indique a intervenção realizada.');
+  }
+
+  const equipa = [d.cirurgiaoId, d.ajudanteId, d.anestesistaId].filter((x): x is number => !!x);
+  const membros = await db
+    .select({ id: blocoUtilizador.userId })
+    .from(blocoUtilizador)
+    .where(and(eq(blocoUtilizador.blocoId, a.sessao.blocoId), inArray(blocoUtilizador.userId, equipa)));
+
+  if (new Set(membros.map((m) => m.id)).size !== new Set(equipa).size) {
+    throw new ErroNegocio('A equipa escolhida tem de pertencer ao bloco.');
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(agendamentos)
+      .set({
+        estado: 'operado',
+        realizadaEm: sql`now()`,
+        realizadaPor: userId,
+        intervencaoRealizada: intervencoes.join('; '),
+        cirurgiaoRealId: d.cirurgiaoId,
+        ajudanteRealId: d.ajudanteId,
+        anestesistaRealId: d.anestesistaId,
+      })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.update(propostas).set({ estado: 'realizada' }).where(eq(propostas.id, a.proposta.id));
+    await tx.insert(opcoesClinicas).values(intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))).onConflictDoNothing();
+    await evento(tx, a.proposta.id, 'agendada', 'realizada', userId, `Cirurgia realizada: ${intervencoes.join('; ')}`);
+  });
+}
+
+/** Desfaz o registo da cirurgia: a marcação volta a "confirmado" (se já tinha sido confirmada) ou "marcado". */
+export async function desfazerCirurgia(userId: number, agendamentoId: number) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeGestaoDaCirurgia(userId, a);
+
+  if (a.ag.estado !== 'operado') {
+    throw new ErroNegocio('Só se desfaz o registo de doentes operados.');
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(agendamentos)
+      .set({
+        estado: a.ag.decididoPor ? 'confirmado' : 'marcado',
+        realizadaEm: null,
+        realizadaPor: null,
+        intervencaoRealizada: null,
+        cirurgiaoRealId: null,
+        ajudanteRealId: null,
+        anestesistaRealId: null,
+      })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, 'realizada', 'agendada', userId, 'Registo da cirurgia desfeito');
+  });
+}
+
 /** Reverte uma confirmação: a marcação volta a "marcado". */
 export async function desconfirmar(userId: number, agendamentoId: number) {
   const a = await carregarAgendamento(agendamentoId);
@@ -345,6 +464,10 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
 
   if (a.ag.estado === 'cancelado') {
     throw new ErroNegocio('A marcação já foi cancelada.');
+  }
+
+  if (a.ag.estado === 'operado') {
+    throw new ErroNegocio('O doente já foi operado: desfaça primeiro o registo da cirurgia.');
   }
 
   const [doente] = await db.select().from(doentes).where(eq(doentes.id, a.proposta.doenteId));
@@ -413,7 +536,7 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
   });
 }
 
-export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin'>;
+export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite'>;
 
 /** Edita uma proposta em lista de espera ou já agendada. */
 export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
@@ -442,6 +565,8 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
         regime: d.regime,
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
+        notas: d.notas.trim() || null,
+        dataLimite: limiteSigic(origem, d.dataLimite),
       })
       .where(and(eq(propostas.id, propostaId), inArray(propostas.estado, ['em_lista', 'agendada'])))
       .returning({ id: propostas.id });

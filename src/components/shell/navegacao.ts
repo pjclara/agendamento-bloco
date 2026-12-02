@@ -1,4 +1,4 @@
-import { Building2, CalendarDays, CalendarRange, Clock, FilePlus2, ListChecks, ListTree, type LucideIcon, UserCog } from 'lucide-react';
+import { Building2, CalendarDays, ClipboardCheck, CalendarRange, Clock, FilePlus2, ListChecks, ListTree, type LucideIcon, UserCog } from 'lucide-react';
 
 export type ItemNav = { href: string; rotulo: string; icone: LucideIcon; /** só com este perfil de bloco */ gere?: boolean; /** só administrador */ admin?: boolean; semBloco?: boolean };
 
@@ -9,6 +9,7 @@ export const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
       { href: '/lista', rotulo: 'Lista de espera', icone: ListChecks },
       { href: '/mapa', rotulo: 'Sessões', icone: CalendarDays },
       { href: '/mapa/mensal', rotulo: 'Mapa mensal', icone: CalendarRange },
+      { href: '/operados', rotulo: 'Operados', icone: ClipboardCheck },
       { href: '/propostas/nova', rotulo: 'Nova proposta', icone: FilePlus2 },
       { href: '/horarios', rotulo: 'Horários', icone: Clock, gere: true },
     ],
@@ -28,6 +29,7 @@ export const MIGALHAS: Record<string, string[]> = {
   '/lista': ['Lista de espera'],
   '/mapa': ['Sessões'],
   '/mapa/mensal': ['Sessões', 'Mapa mensal'],
+  '/operados': ['Operados'],
   '/propostas/nova': ['Lista de espera', 'Nova proposta'],
   '/horarios': ['Horários'],
   '/utilizadores': ['Administração', 'Utilizadores'],

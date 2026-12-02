@@ -46,6 +46,8 @@ export async function listaEspera(blocoId: number) {
       cirurgiao: users.nome,
       cirurgiaoId: propostas.cirurgiaoId,
       duracaoEstimadaMin: propostas.duracaoEstimadaMin,
+      notas: propostas.notas,
+      dataLimite: propostas.dataLimite,
       dataInscricao: propostas.dataInscricao,
     })
     .from(propostas)
@@ -57,7 +59,12 @@ export async function listaEspera(blocoId: number) {
 
   const h = hoje();
 
-  return linhas.map((l) => ({ ...l, diasEmLista: diasEntre(l.dataInscricao, h) }));
+  return linhas.map((l) => ({
+    ...l,
+    diasEmLista: diasEntre(l.dataInscricao, h),
+    // dias até ao limite do SIGIC (negativo = ultrapassado)
+    diasParaLimite: l.dataLimite ? diasEntre(h, l.dataLimite) : null,
+  }));
 }
 
 export type SessaoMapa = Awaited<ReturnType<typeof dadosMapa>>['sessoes'][number];
@@ -69,6 +76,9 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
   const ane = alias(users, 'ane');
   const acir = alias(users, 'acir');
   const aaju = alias(users, 'aaju');
+  const rcir = alias(users, 'rcir');
+  const raju = alias(users, 'raju');
+  const rane = alias(users, 'rane');
 
   const linhas = await db
     .select({
@@ -101,6 +111,10 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           agAjudanteId: agendamentos.ajudanteId,
           agCirurgiao: acir.nome,
           agAjudante: aaju.nome,
+          intervencaoRealizada: agendamentos.intervencaoRealizada,
+          cirurgiaoReal: rcir.nome,
+          ajudanteReal: raju.nome,
+          anestesistaReal: rane.nome,
           doente: doentes.nome,
           processo: doentes.numeroProcesso,
           propostaId: propostas.id,
@@ -110,12 +124,17 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           regime: propostas.regime,
           prioridadeId: propostas.prioridadeId,
           duracaoEstimadaMin: propostas.duracaoEstimadaMin,
+          notas: propostas.notas,
+          dataLimite: propostas.dataLimite,
         })
         .from(agendamentos)
         .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
         .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
         .leftJoin(acir, eq(acir.id, agendamentos.cirurgiaoId))
         .leftJoin(aaju, eq(aaju.id, agendamentos.ajudanteId))
+        .leftJoin(rcir, eq(rcir.id, agendamentos.cirurgiaoRealId))
+        .leftJoin(raju, eq(raju.id, agendamentos.ajudanteRealId))
+        .leftJoin(rane, eq(rane.id, agendamentos.anestesistaRealId))
         .where(inArray(agendamentos.sessaoId, ids))
         .orderBy(asc(agendamentos.ordem))
     : [];
@@ -146,9 +165,14 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           regime: m.regime,
           prioridadeId: m.prioridadeId,
           duracaoEstimadaMin: m.duracaoEstimadaMin,
+          notas: m.notas,
+          dataLimite: m.dataLimite,
         },
         // equipa deste doente: a própria ou, se não tiver, a da sessão
         motivo: m.motivo,
+        // ids para pré-preencher o registo da cirurgia
+        ajudanteEfetivoId: m.agAjudanteId ?? s.ajudanteId,
+        realizada: m.estado === 'operado' ? { intervencao: m.intervencaoRealizada ?? m.intervencao, cirurgiao: m.cirurgiaoReal, ajudante: m.ajudanteReal, anestesista: m.anestesistaReal } : null,
         cirurgiaoId: m.agCirurgiaoId,
         ajudanteId: m.agAjudanteId,
         // cirurgião efetivo (do doente ou, se não tiver, o da sessão): dá a cor da linha
@@ -295,4 +319,52 @@ export async function opcoesDoCatalogo() {
     intervencoes: linhas.filter((l) => l.tipo === 'intervencao').map((l) => l.nome),
     origens: linhas.filter((l) => l.tipo === 'origem').map((l) => l.nome),
   };
+}
+
+/** Doentes operados (cirurgias confirmadas) de um bloco, entre duas datas de sessão. */
+export async function listaOperados(blocoId: number, de: string, ate: string) {
+  const rcir = alias(users, 'rcir');
+  const raju = alias(users, 'raju');
+  const rane = alias(users, 'rane');
+
+  const linhas = await db
+    .select({
+      id: agendamentos.id,
+      data: sessoes.data,
+      doente: doentes.nome,
+      processo: doentes.numeroProcesso,
+      regime: propostas.regime,
+      intervencaoProposta: propostas.intervencao,
+      patologia: propostas.patologia,
+      intervencaoRealizada: agendamentos.intervencaoRealizada,
+      cirurgiaoId: agendamentos.cirurgiaoRealId,
+      cirurgiao: rcir.nome,
+      ajudante: raju.nome,
+      anestesista: rane.nome,
+      registadaEm: agendamentos.realizadaEm,
+    })
+    .from(agendamentos)
+    .innerJoin(sessoes, eq(sessoes.id, agendamentos.sessaoId))
+    .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
+    .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
+    .leftJoin(rcir, eq(rcir.id, agendamentos.cirurgiaoRealId))
+    .leftJoin(raju, eq(raju.id, agendamentos.ajudanteRealId))
+    .leftJoin(rane, eq(rane.id, agendamentos.anestesistaRealId))
+    .where(and(eq(sessoes.blocoId, blocoId), eq(agendamentos.estado, 'operado'), between(sessoes.data, de, ate)))
+    .orderBy(desc(sessoes.data), desc(agendamentos.id));
+
+  return linhas.map((l) => ({
+    id: l.id,
+    data: l.data,
+    doente: l.doente,
+    processo: l.processo,
+    regime: l.regime,
+    patologia: l.patologia,
+    intervencao: l.intervencaoRealizada ?? l.intervencaoProposta,
+    diferente: !!l.intervencaoRealizada && l.intervencaoRealizada !== l.intervencaoProposta,
+    cirurgiaoId: l.cirurgiaoId,
+    cirurgiao: l.cirurgiao,
+    ajudante: l.ajudante,
+    anestesista: l.anestesista,
+  }));
 }

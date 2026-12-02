@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
@@ -20,6 +21,8 @@ type Dados = {
   regime: string;
   prioridadeId: number;
   duracaoEstimadaMin: number | null;
+  notas: string | null;
+  dataLimite: string | null;
 };
 
 export default function EditarProposta({
@@ -35,6 +38,7 @@ export default function EditarProposta({
 }) {
   const [aberto, setAberto] = useState(false);
   const listaOrigens = useId();
+  const [origem, setOrigem] = useState(p.origem);
   const [estado, acao, aEnviar] = useActionState(async (anterior: Awaited<ReturnType<typeof editarProposta>>, f: FormData) => {
     const r = await editarProposta(anterior, f);
 
@@ -67,7 +71,7 @@ export default function EditarProposta({
             <input type="hidden" name="id" value={p.id} />
 
             <Field rotulo="Origem">
-              <Input name="origem" required defaultValue={p.origem} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />
+              <Input name="origem" required value={origem} onChange={(e) => setOrigem(e.target.value)} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />
               <datalist id={listaOrigens}>
                 {opcoes.origens.concat(origens.filter((o) => !opcoes.origens.includes(o))).map((o) => (
                   <option key={o} value={o} />
@@ -99,6 +103,15 @@ export default function EditarProposta({
             </Field>
             <Field rotulo="Duração estimada (min)">
               <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} />
+            </Field>
+
+            {origem.trim().toLowerCase() === 'sigic' && (
+              <Field rotulo="Limite do SIGIC" dica="Data limite para operar este doente.">
+                <Input name="data_limite" type="date" defaultValue={p.dataLimite ?? ''} />
+              </Field>
+            )}
+            <Field rotulo="Notas" className="sm:col-span-2">
+              <Textarea name="notas" defaultValue={p.notas ?? ''} placeholder="Observações sobre esta proposta (opcional)" />
             </Field>
 
             <div className="flex justify-end gap-2 sm:col-span-2">
