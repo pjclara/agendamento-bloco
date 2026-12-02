@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useTransition } from 'react';
 import { removerDaLista } from '@/app/actions';
+import { mostrarResultado } from './Toast';
 
 export default function RemoverDaLista({ propostaId, doente }: { propostaId: number; doente: string }) {
-  const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, iniciar] = useTransition();
 
   return (
@@ -21,13 +21,12 @@ export default function RemoverDaLista({ propostaId, doente }: { propostaId: num
 
           iniciar(async () => {
             const r = await removerDaLista(propostaId, motivo);
-            setErro(r?.erro ?? null);
+            mostrarResultado(r);
           });
         }}
       >
         Retirar
       </button>
-      {erro && <div className="text-xs text-red-600 max-w-48 whitespace-normal">{erro}</div>}
     </>
   );
 }

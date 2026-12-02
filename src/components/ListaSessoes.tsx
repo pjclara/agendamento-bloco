@@ -14,6 +14,7 @@ import {
 import type { SessaoMapa } from '@/lib/consultas';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
+import { mostrarResultado } from './Toast';
 
 type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
 
@@ -41,7 +42,6 @@ export default function ListaSessoes({
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
-  const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, iniciar] = useTransition();
   const [proposta, setProposta] = useState<number | null>(propostaInicial);
   const gere = perfil === 'coordenacao' || perfil === 'admin';
@@ -51,7 +51,7 @@ export default function ListaSessoes({
   const correr = (fn: () => Promise<Resultado>) =>
     iniciar(async () => {
       const r = await fn();
-      setErro(r?.erro ?? null);
+      mostrarResultado(r);
     });
 
   const escolhida = emLista.find((p) => p.id === proposta) ?? null;
@@ -60,7 +60,6 @@ export default function ListaSessoes({
 
   return (
     <div className="space-y-4">
-      {erro && <p className="rounded bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2">{erro}</p>}
 
       {marca && (
         <div className="rounded border border-gray-200 bg-white p-3 text-sm flex flex-wrap items-center gap-2">

@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { criarSessaoAvulsa } from '@/app/actions';
+import { useToastEstado } from './Toast';
 
 type Pessoa = { id: number; nome: string };
 
@@ -9,6 +10,7 @@ const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
 
 export default function NovaSessao({ blocoId, equipa }: { blocoId: number; equipa: Pessoa[] }) {
   const [estado, acao, aEnviar] = useActionState(criarSessaoAvulsa, undefined);
+  useToastEstado(estado);
 
   const select = (nome: string, rotulo: string, obrigatorio: boolean) => (
     <label className="text-xs text-gray-600">
@@ -47,7 +49,6 @@ export default function NovaSessao({ blocoId, equipa }: { blocoId: number; equip
         <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50">
           Criar
         </button>
-        {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
       </form>
     </details>
   );

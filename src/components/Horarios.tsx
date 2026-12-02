@@ -2,6 +2,7 @@
 
 import { useActionState, useState, useTransition } from 'react';
 import { ativarHorario, criarHorario, gerarSessoes, removerHorario } from '@/app/actions';
+import { mostrarResultado, useToastEstado } from './Toast';
 
 type Pessoa = { id: number; nome: string };
 type Horario = {
@@ -20,8 +21,7 @@ const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
 
 export default function Horarios({ blocoId, horarios, equipa }: { blocoId: number; horarios: Horario[]; equipa: Pessoa[] }) {
   const [estado, acao, aEnviar] = useActionState(criarHorario, undefined);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+  useToastEstado(estado);
   const [ocupado, iniciar] = useTransition();
   const [de, setDe] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [semanas, setSemanas] = useState(8);
@@ -29,8 +29,7 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
   const executar = (fn: () => Promise<{ erro?: string; info?: string } | undefined>) =>
     iniciar(async () => {
       const r = await fn();
-      setMsg(r?.erro ?? null);
-      setInfo(r?.info ?? null);
+      mostrarResultado(r);
     });
 
   const select = (nome: string, rotulo: string, obrigatorio: boolean) => (
@@ -75,7 +74,6 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
         <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50">
           Adicionar
         </button>
-        {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
       </form>
 
       <div className="flex flex-wrap items-end gap-3">
@@ -104,8 +102,6 @@ export default function Horarios({ blocoId, horarios, equipa }: { blocoId: numbe
         <span className="text-xs text-gray-500">Corre também automaticamente à segunda-feira (próximas 8 semanas).</span>
       </div>
 
-      {info && <p className="text-sm text-green-700">{info}</p>}
-      {msg && <p className="text-sm text-red-600">{msg}</p>}
 
       <div className="overflow-x-auto rounded border border-gray-200 bg-white">
         <table className="min-w-full text-sm">

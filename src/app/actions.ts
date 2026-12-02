@@ -15,6 +15,9 @@ const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const inteiro = (f: FormData, k: string) => Number(f.get(k));
 const inteiroOuNulo = (f: FormData, k: string) => (f.get(k) ? Number(f.get(k)) : null);
 
+/** Se correu bem, devolve a mensagem de sucesso (mostrada num toast). */
+const sucesso = (r: Resultado, info: string): Resultado => r ?? { info };
+
 /** Executa uma operação e converte erros de negócio em mensagem para o ecrã. */
 async function correr(op: (userId: number) => Promise<void>, caminhos: string[] = ['/mapa', '/lista']): Promise<Resultado> {
   const u = await exigeUtilizador();
@@ -81,23 +84,23 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
 
 /* ---------- Marcações ---------- */
 
-export async function marcar(sessaoId: number, propostaId: number, duracaoMin: number) {
+async function marcar_(sessaoId: number, propostaId: number, duracaoMin: number) {
   return correr((uid) => dom.marcar(uid, sessaoId, propostaId, duracaoMin));
 }
 
-export async function moverMarcacao(agendamentoId: number, sessaoId: number, duracaoMin: number) {
+async function moverMarcacao_(agendamentoId: number, sessaoId: number, duracaoMin: number) {
   return correr((uid) => dom.mover(uid, agendamentoId, sessaoId, duracaoMin));
 }
 
-export async function retirarMarcacao(agendamentoId: number) {
+async function retirarMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.retirar(uid, agendamentoId));
 }
 
-export async function confirmarMarcacao(agendamentoId: number) {
+async function confirmarMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.confirmar(uid, agendamentoId));
 }
 
-export async function cancelarMarcacao(agendamentoId: number, motivo: string) {
+async function cancelarMarcacao_(agendamentoId: number, motivo: string) {
   if (!motivo.trim()) {
     return { erro: 'Indique o motivo do cancelamento.' };
   }
@@ -105,11 +108,11 @@ export async function cancelarMarcacao(agendamentoId: number, motivo: string) {
   return correr((uid) => dom.cancelar(uid, agendamentoId, motivo.trim()));
 }
 
-export async function removerDaLista(propostaId: number, motivo: string) {
+async function removerDaLista_(propostaId: number, motivo: string) {
   return correr((uid) => dom.removerDaLista(uid, propostaId, motivo), ['/lista', '/mapa']);
 }
 
-export async function editarProposta(_: Resultado, f: FormData): Promise<Resultado> {
+async function editarProposta_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr(
     (uid) =>
       dom.editarProposta(uid, inteiro(f, 'id'), {
@@ -126,7 +129,7 @@ export async function editarProposta(_: Resultado, f: FormData): Promise<Resulta
 
 /* ---------- Sessões e horários ---------- */
 
-export async function criarSessaoAvulsa(_: Resultado, f: FormData): Promise<Resultado> {
+async function criarSessaoAvulsa_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr((uid) =>
     dom.criarSessaoAvulsa(uid, {
       blocoId: inteiro(f, 'bloco_id'),
@@ -140,7 +143,7 @@ export async function criarSessaoAvulsa(_: Resultado, f: FormData): Promise<Resu
   );
 }
 
-export async function editarSessao(_: Resultado, f: FormData): Promise<Resultado> {
+async function editarSessao_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr((uid) =>
     dom.editarSessao(uid, inteiro(f, 'id'), {
       data: texto(f, 'data'),
@@ -153,15 +156,15 @@ export async function editarSessao(_: Resultado, f: FormData): Promise<Resultado
   );
 }
 
-export async function apagarSessao(id: number) {
+async function apagarSessao_(id: number) {
   return correr((uid) => dom.apagarSessao(uid, id));
 }
 
-export async function estadoSessao(sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
+async function estadoSessao_(sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
   return correr((uid) => dom.alterarEstadoSessao(uid, sessaoId, estado));
 }
 
-export async function criarHorario(_: Resultado, f: FormData): Promise<Resultado> {
+async function criarHorario_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr(
     (uid) =>
       dom.criarHorario(uid, {
@@ -177,11 +180,11 @@ export async function criarHorario(_: Resultado, f: FormData): Promise<Resultado
   );
 }
 
-export async function ativarHorario(id: number, ativo: boolean) {
+async function ativarHorario_(id: number, ativo: boolean) {
   return correr((uid) => dom.ativarHorario(uid, id, ativo), ['/horarios']);
 }
 
-export async function removerHorario(id: number) {
+async function removerHorario_(id: number) {
   return correr((uid) => dom.removerHorario(uid, id), ['/horarios']);
 }
 
@@ -245,7 +248,7 @@ async function comoAdmin(op: (adminId: number) => Promise<void>): Promise<Result
   revalidatePath('/propostas/nova');
 }
 
-export async function criarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
+async function criarUtilizador_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(async () => {
     const id = await ut.criarUtilizador({ nome: texto(f, 'nome'), email: texto(f, 'email'), palavra: String(f.get('palavra') ?? '') });
     const blocoId = inteiroOuNulo(f, 'bloco_id');
@@ -257,7 +260,7 @@ export async function criarUtilizador(_: Resultado, f: FormData): Promise<Result
   });
 }
 
-export async function editarUtilizador(_: Resultado, f: FormData): Promise<Resultado> {
+async function editarUtilizador_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin((adminId) =>
     ut.editarUtilizador(adminId, {
       id: inteiro(f, 'id'),
@@ -269,34 +272,130 @@ export async function editarUtilizador(_: Resultado, f: FormData): Promise<Resul
   );
 }
 
-export async function atribuirAcesso(_: Resultado, f: FormData): Promise<Resultado> {
+async function atribuirAcesso_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin((adminId) => ut.atribuirAcesso(adminId, inteiro(f, 'user_id'), inteiro(f, 'bloco_id'), texto(f, 'perfil')));
 }
 
-export async function removerAcesso(userId: number, blocoId: number) {
+async function removerAcesso_(userId: number, blocoId: number) {
   return comoAdmin((adminId) => ut.removerAcesso(adminId, userId, blocoId));
 }
 
-export async function criarBloco(_: Resultado, f: FormData): Promise<Resultado> {
+async function criarBloco_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(() => bl.criarBloco({ nome: texto(f, 'nome'), instituicao: texto(f, 'instituicao') }));
 }
 
-export async function editarBloco(_: Resultado, f: FormData): Promise<Resultado> {
+async function editarBloco_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(() => bl.editarBloco({ id: inteiro(f, 'id'), nome: texto(f, 'nome'), instituicao: texto(f, 'instituicao') }));
 }
 
-export async function criarOpcao(_: Resultado, f: FormData): Promise<Resultado> {
+async function criarOpcao_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(() => op.criarOpcao(op.validarTipo(texto(f, 'tipo')), texto(f, 'nome')));
 }
 
-export async function renomearOpcao(_: Resultado, f: FormData): Promise<Resultado> {
+async function renomearOpcao_(_: Resultado, f: FormData): Promise<Resultado> {
   return comoAdmin(() => op.renomearOpcao(inteiro(f, 'id'), texto(f, 'nome')));
 }
 
-export async function apagarOpcao(id: number) {
+async function apagarOpcao_(id: number) {
   return comoAdmin(() => op.apagarOpcao(id));
 }
 
-export async function apagarBloco(id: number) {
+async function apagarBloco_(id: number) {
   return comoAdmin(() => bl.apagarBloco(id));
+}
+
+export async function marcar(...a: Parameters<typeof marcar_>) {
+  return sucesso(await marcar_(...a), 'Doente marcado.');
+}
+
+export async function moverMarcacao(...a: Parameters<typeof moverMarcacao_>) {
+  return sucesso(await moverMarcacao_(...a), 'Marcação movida.');
+}
+
+export async function retirarMarcacao(...a: Parameters<typeof retirarMarcacao_>) {
+  return sucesso(await retirarMarcacao_(...a), 'Marcação retirada.');
+}
+
+export async function confirmarMarcacao(...a: Parameters<typeof confirmarMarcacao_>) {
+  return sucesso(await confirmarMarcacao_(...a), 'Marcação confirmada.');
+}
+
+export async function cancelarMarcacao(...a: Parameters<typeof cancelarMarcacao_>) {
+  return sucesso(await cancelarMarcacao_(...a), 'Marcação cancelada.');
+}
+
+export async function removerDaLista(...a: Parameters<typeof removerDaLista_>) {
+  return sucesso(await removerDaLista_(...a), 'Doente retirado da lista.');
+}
+
+export async function editarProposta(...a: Parameters<typeof editarProposta_>) {
+  return sucesso(await editarProposta_(...a), 'Proposta guardada.');
+}
+
+export async function criarSessaoAvulsa(...a: Parameters<typeof criarSessaoAvulsa_>) {
+  return sucesso(await criarSessaoAvulsa_(...a), 'Sessão criada.');
+}
+
+export async function editarSessao(...a: Parameters<typeof editarSessao_>) {
+  return sucesso(await editarSessao_(...a), 'Sessão guardada.');
+}
+
+export async function apagarSessao(...a: Parameters<typeof apagarSessao_>) {
+  return sucesso(await apagarSessao_(...a), 'Sessão apagada.');
+}
+
+export async function estadoSessao(...a: Parameters<typeof estadoSessao_>) {
+  return sucesso(await estadoSessao_(...a), 'Estado da sessão alterado.');
+}
+
+export async function criarHorario(...a: Parameters<typeof criarHorario_>) {
+  return sucesso(await criarHorario_(...a), 'Horário criado.');
+}
+
+export async function ativarHorario(...a: Parameters<typeof ativarHorario_>) {
+  return sucesso(await ativarHorario_(...a), 'Horário atualizado.');
+}
+
+export async function removerHorario(...a: Parameters<typeof removerHorario_>) {
+  return sucesso(await removerHorario_(...a), 'Horário apagado.');
+}
+
+export async function criarUtilizador(...a: Parameters<typeof criarUtilizador_>) {
+  return sucesso(await criarUtilizador_(...a), 'Utilizador criado.');
+}
+
+export async function editarUtilizador(...a: Parameters<typeof editarUtilizador_>) {
+  return sucesso(await editarUtilizador_(...a), 'Utilizador guardado.');
+}
+
+export async function atribuirAcesso(...a: Parameters<typeof atribuirAcesso_>) {
+  return sucesso(await atribuirAcesso_(...a), 'Acesso guardado.');
+}
+
+export async function removerAcesso(...a: Parameters<typeof removerAcesso_>) {
+  return sucesso(await removerAcesso_(...a), 'Acesso removido.');
+}
+
+export async function criarBloco(...a: Parameters<typeof criarBloco_>) {
+  return sucesso(await criarBloco_(...a), 'Bloco criado.');
+}
+
+export async function editarBloco(...a: Parameters<typeof editarBloco_>) {
+  return sucesso(await editarBloco_(...a), 'Bloco guardado.');
+}
+
+export async function criarOpcao(...a: Parameters<typeof criarOpcao_>) {
+  return sucesso(await criarOpcao_(...a), 'Opção criada.');
+}
+
+export async function renomearOpcao(...a: Parameters<typeof renomearOpcao_>) {
+  return sucesso(await renomearOpcao_(...a), 'Opção guardada.');
+}
+
+export async function apagarOpcao(...a: Parameters<typeof apagarOpcao_>) {
+  return sucesso(await apagarOpcao_(...a), 'Opção apagada.');
+}
+
+export async function apagarBloco(...a: Parameters<typeof apagarBloco_>) {
+  return sucesso(await apagarBloco_(...a), 'Bloco apagado.');
 }

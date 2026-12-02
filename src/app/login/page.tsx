@@ -1,10 +1,12 @@
 'use client';
 
 import { useActionState } from 'react';
+import { useToastEstado } from '@/components/Toast';
 import { entrar } from '../actions';
 
 export default function Login() {
   const [estado, acao, aEnviar] = useActionState(entrar, undefined);
+  useToastEstado(estado);
 
   return (
     <main className="min-h-screen flex items-center justify-center p-4">
@@ -27,7 +29,6 @@ export default function Login() {
           />
         </label>
 
-        {estado?.erro && <p className="text-sm text-red-600">{estado.erro}</p>}
 
         <button
           type="submit"

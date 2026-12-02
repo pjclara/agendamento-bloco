@@ -3,6 +3,7 @@
 import { useActionState, useId } from 'react';
 import { criarProposta } from '@/app/actions';
 import MultiSelecao from './MultiSelecao';
+import { useToastEstado } from './Toast';
 
 const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
 
@@ -27,6 +28,7 @@ export default function FormProposta({
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
+  useToastEstado(estado);
   const listaOrigens = useId();
 
   return (
@@ -72,7 +74,6 @@ export default function FormProposta({
         <input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} className={campo} />
       </Campo>
 
-      {estado?.erro && <p className="sm:col-span-2 text-sm text-red-600">{estado.erro}</p>}
 
       <div className="sm:col-span-2">
         <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50">

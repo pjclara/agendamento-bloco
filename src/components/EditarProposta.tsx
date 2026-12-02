@@ -3,6 +3,7 @@
 import { useActionState, useId, useRef } from 'react';
 import { editarProposta } from '@/app/actions';
 import MultiSelecao from './MultiSelecao';
+import { useToastEstado } from './Toast';
 
 type Dados = {
   id: number;
@@ -39,6 +40,8 @@ export default function EditarProposta({
 
     return r;
   }, undefined);
+
+  useToastEstado(estado);
 
   return (
     <>
@@ -88,7 +91,6 @@ export default function EditarProposta({
             <input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} className={campo} />
           </label>
 
-          {estado?.erro && <p className="sm:col-span-2 text-sm text-red-600">{estado.erro}</p>}
 
           <div className="sm:col-span-2 flex gap-3">
             <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50">

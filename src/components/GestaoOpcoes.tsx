@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { apagarOpcao, criarOpcao, renomearOpcao } from '@/app/actions';
+import { useToastEstado } from './Toast';
 
 type Opcao = { id: number; tipo: string; nome: string };
 
@@ -10,6 +11,7 @@ const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opa
 
 function Nova({ tipo, rotulo }: { tipo: string; rotulo: string }) {
   const [estado, acao, aEnviar] = useActionState(criarOpcao, undefined);
+  useToastEstado(estado);
 
   return (
     <form action={acao} className="flex flex-wrap items-center gap-2">
@@ -18,13 +20,13 @@ function Nova({ tipo, rotulo }: { tipo: string; rotulo: string }) {
       <button disabled={aEnviar} className={botao}>
         Adicionar
       </button>
-      {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
     </form>
   );
 }
 
 function Linha({ o }: { o: Opcao }) {
   const [estado, acao, aEnviar] = useActionState(renomearOpcao, undefined);
+  useToastEstado(estado);
 
   return (
     <li className="py-2 space-y-1">
@@ -42,7 +44,6 @@ function Linha({ o }: { o: Opcao }) {
           Apagar
         </button>
       </form>
-      {estado?.erro && <p className="text-sm text-red-600">{estado.erro}</p>}
     </li>
   );
 }

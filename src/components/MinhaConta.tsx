@@ -2,20 +2,16 @@
 
 import { useActionState } from 'react';
 import { atualizarConta, mudarPalavra } from '@/app/actions';
+import { useToastEstado } from './Toast';
 
 const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
 const botao = 'rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50';
 
-function Mensagem({ estado }: { estado: { erro?: string; info?: string } | undefined }) {
-  if (estado?.erro) return <p className="text-sm text-red-600">{estado.erro}</p>;
-  if (estado?.info) return <p className="text-sm text-green-700">{estado.info}</p>;
-
-  return null;
-}
-
 export default function MinhaConta({ nome, email }: { nome: string; email: string }) {
   const [dados, guardar, aGuardar] = useActionState(atualizarConta, undefined);
   const [pal, mudar, aMudar] = useActionState(mudarPalavra, undefined);
+  useToastEstado(dados);
+  useToastEstado(pal);
 
   return (
     <div className="max-w-md space-y-6">
@@ -29,7 +25,6 @@ export default function MinhaConta({ nome, email }: { nome: string; email: strin
           <span className="block mb-1 text-gray-700">Email (usado para entrar)</span>
           <input name="email" type="email" defaultValue={email} required autoComplete="username" className={campo} />
         </label>
-        <Mensagem estado={dados} />
         <button disabled={aGuardar} className={botao}>
           Guardar
         </button>
@@ -49,7 +44,6 @@ export default function MinhaConta({ nome, email }: { nome: string; email: strin
           <span className="block mb-1 text-gray-700">Repetir nova palavra-passe</span>
           <input name="confirmacao" type="password" required minLength={10} autoComplete="new-password" className={campo} />
         </label>
-        <Mensagem estado={pal} />
         <button disabled={aMudar} className={botao}>
           Mudar palavra-passe
         </button>

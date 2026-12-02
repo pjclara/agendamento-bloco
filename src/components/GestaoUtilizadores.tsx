@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { atribuirAcesso, criarUtilizador, editarUtilizador, removerAcesso } from '@/app/actions';
 import type { UtilizadorLinha } from '@/lib/utilizadores';
+import { mostrarResultado, useToastEstado } from './Toast';
 
 type Bloco = { id: number; nome: string };
 
@@ -45,6 +46,7 @@ function SelectBloco({ blocos, obrigatorio }: { blocos: Bloco[]; obrigatorio: bo
 
 function Novo({ blocos, perfis }: { blocos: Bloco[]; perfis: string[] }) {
   const [estado, acao, aEnviar] = useActionState(criarUtilizador, undefined);
+  useToastEstado(estado);
 
   return (
     <details className="rounded border border-gray-200 bg-white">
@@ -73,7 +75,6 @@ function Novo({ blocos, perfis }: { blocos: Bloco[]; perfis: string[] }) {
         <button disabled={aEnviar} className={botao}>
           Criar
         </button>
-        {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
       </form>
     </details>
   );
@@ -82,7 +83,8 @@ function Novo({ blocos, perfis }: { blocos: Bloco[]; perfis: string[] }) {
 function Linha({ u, blocos, perfis, eu }: { u: UtilizadorLinha; blocos: Bloco[]; perfis: string[]; eu: boolean }) {
   const [edicao, editar, aGuardar] = useActionState(editarUtilizador, undefined);
   const [acesso, atribuir, aAtribuir] = useActionState(atribuirAcesso, undefined);
-  const erro = edicao?.erro ?? acesso?.erro;
+  useToastEstado(edicao);
+  useToastEstado(acesso);
 
   return (
     <li className="rounded border border-gray-200 bg-white p-3 space-y-3">
@@ -117,7 +119,7 @@ function Linha({ u, blocos, perfis, eu }: { u: UtilizadorLinha; blocos: Bloco[];
           <span key={a.blocoId} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5">
             {a.bloco} · {ROTULO[a.perfil] ?? a.perfil}
             {!eu && (
-              <button type="button" aria-label="Remover acesso" className="text-gray-500 hover:text-red-600" onClick={() => removerAcesso(u.id, a.blocoId)}>
+              <button type="button" aria-label="Remover acesso" className="text-gray-500 hover:text-red-600" onClick={async () => mostrarResultado(await removerAcesso(u.id, a.blocoId))}>
                 ×
               </button>
             )}
@@ -136,7 +138,6 @@ function Linha({ u, blocos, perfis, eu }: { u: UtilizadorLinha; blocos: Bloco[];
         </form>
       )}
 
-      {erro && <p className="text-sm text-red-600">{erro}</p>}
     </li>
   );
 }

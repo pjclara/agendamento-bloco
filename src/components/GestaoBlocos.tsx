@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState } from 'react';
-import { useState, useTransition } from 'react';
+import { useActionState, useTransition } from 'react';
 import { apagarBloco, criarBloco, editarBloco } from '@/app/actions';
+import { mostrarResultado, useToastEstado } from './Toast';
 
 type Bloco = { id: number; nome: string; instituicao: string; propostas: number; sessoes: number; utilizadores: number; horarios: number };
 
@@ -11,6 +11,7 @@ const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opa
 
 function Novo() {
   const [estado, acao, aEnviar] = useActionState(criarBloco, undefined);
+  useToastEstado(estado);
 
   return (
     <details className="rounded border border-gray-200 bg-white">
@@ -27,7 +28,6 @@ function Novo() {
         <button disabled={aEnviar} className={botao}>
           Criar
         </button>
-        {estado?.erro && <p className="w-full text-sm text-red-600">{estado.erro}</p>}
       </form>
     </details>
   );
@@ -35,7 +35,7 @@ function Novo() {
 
 function Linha({ b }: { b: Bloco }) {
   const [estado, acao, aEnviar] = useActionState(editarBloco, undefined);
-  const [erro, setErro] = useState<string | null>(null);
+  useToastEstado(estado);
   const [aApagar, iniciar] = useTransition();
   const vazio = b.propostas === 0 && b.sessoes === 0;
 
@@ -64,7 +64,7 @@ function Linha({ b }: { b: Bloco }) {
                 `Apagar o bloco "${b.nome}"? Também sai ${b.utilizadores} acesso(s) de utilizadores e ${b.horarios} horário(s). Não se desfaz.`,
               )
             ) {
-              iniciar(async () => setErro((await apagarBloco(b.id))?.erro ?? null));
+              iniciar(async () => mostrarResultado(await apagarBloco(b.id)));
             }
           }}
         >
@@ -74,7 +74,6 @@ function Linha({ b }: { b: Bloco }) {
           {b.propostas} propostas · {b.sessoes} sessões · {b.utilizadores} utilizadores
           {!vazio && ' (só se apaga sem propostas nem sessões)'}
         </span>
-        {(estado?.erro ?? erro) && <p className="w-full text-sm text-red-600">{estado?.erro ?? erro}</p>}
       </form>
     </li>
   );
