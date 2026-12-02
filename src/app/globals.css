@@ -142,3 +142,15 @@
     }
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .animar-fade {
+    animation: fade 0.15s ease-out;
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

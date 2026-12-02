@@ -1,6 +1,11 @@
+import { Filter } from 'lucide-react';
 import Link from 'next/link';
 import ListaSessoes from '@/components/ListaSessoes';
 import NovaSessao from '@/components/NovaSessao';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 import { dadosMapa, equipaDoBloco, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { diasEntre, hoje, somarDias } from '@/lib/util';
@@ -37,42 +42,47 @@ export default async function Sessoes({
   ]);
 
   const gere = bloco.perfil === 'coordenacao' || bloco.perfil === 'admin';
-  const q = (dias: number) => `/mapa?bloco=${bloco.id}&de=${hoje()}&ate=${somarDias(hoje(), dias)}${soMarcadas ? '&marcadas=1' : ''}`;
+  const atalho = (dias: number) => `/mapa?bloco=${bloco.id}&de=${hoje()}&ate=${somarDias(hoje(), dias)}${soMarcadas ? '&marcadas=1' : ''}`;
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Sessões · {bloco.nome}</h1>
+      <PageHeader titulo="Sessões" descricao={`${bloco.nome} · sessões operatórias e doentes marcados.`}>
+        {gere && <NovaSessao blocoId={bloco.id} equipa={equipa} />}
+      </PageHeader>
 
-      <form className="flex flex-wrap items-end gap-3 rounded border border-gray-200 bg-white p-3 text-sm">
-        <input type="hidden" name="bloco" value={bloco.id} />
-        {sp.proposta && <input type="hidden" name="proposta" value={sp.proposta} />}
-        <label className="text-xs text-gray-600">
-          De
-          <input type="date" name="de" defaultValue={de} className="block rounded border border-gray-300 px-2 py-1 text-sm" />
-        </label>
-        <label className="text-xs text-gray-600">
-          Até
-          <input type="date" name="ate" defaultValue={ate} className="block rounded border border-gray-300 px-2 py-1 text-sm" />
-        </label>
-        <label className="flex items-center gap-1 pb-1">
-          <input type="checkbox" name="marcadas" value="1" defaultChecked={soMarcadas} />
-          Só com doentes marcados
-        </label>
-        <button className="rounded border border-gray-300 px-3 py-1 hover:bg-gray-50">Filtrar</button>
-        <span className="flex gap-3 pb-1 text-indigo-600">
-          <Link href={q(7)} className="hover:underline">
-            7 dias
-          </Link>
-          <Link href={q(28)} className="hover:underline">
-            4 semanas
-          </Link>
-          <Link href={q(90)} className="hover:underline">
-            3 meses
-          </Link>
-        </span>
-      </form>
-
-      {gere && <NovaSessao blocoId={bloco.id} equipa={equipa} />}
+      <Card className="p-3">
+        <form className="flex flex-wrap items-end gap-3 text-sm">
+          <input type="hidden" name="bloco" value={bloco.id} />
+          {sp.proposta && <input type="hidden" name="proposta" value={sp.proposta} />}
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            De
+            <Input type="date" name="de" defaultValue={de} className="w-40 text-sm text-foreground" />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            Até
+            <Input type="date" name="ate" defaultValue={ate} className="w-40 text-sm text-foreground" />
+          </label>
+          <label className="flex h-9 items-center gap-2">
+            <input type="checkbox" name="marcadas" value="1" defaultChecked={soMarcadas} className="size-4 accent-[var(--primary)]" />
+            Só com doentes marcados
+          </label>
+          <Button type="submit" variant="outline">
+            <Filter />
+            Filtrar
+          </Button>
+          <span className="ml-auto flex items-center gap-1">
+            {[
+              { dias: 7, rotulo: '7 dias' },
+              { dias: 28, rotulo: '4 semanas' },
+              { dias: 90, rotulo: '3 meses' },
+            ].map((a) => (
+              <Button key={a.dias} asChild variant="ghost" size="sm">
+                <Link href={atalho(a.dias)}>{a.rotulo}</Link>
+              </Button>
+            ))}
+          </span>
+        </form>
+      </Card>
 
       <ListaSessoes
         sessoes={mapa.sessoes}

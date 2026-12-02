@@ -1,7 +1,13 @@
 'use client';
 
-import { useActionState, useId, useRef } from 'react';
+import { LoaderCircle, Pencil } from 'lucide-react';
+import { useActionState, useId, useState } from 'react';
 import { editarProposta } from '@/app/actions';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
@@ -16,8 +22,6 @@ type Dados = {
   duracaoEstimadaMin: number | null;
 };
 
-const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
-
 export default function EditarProposta({
   p,
   origens,
@@ -29,13 +33,13 @@ export default function EditarProposta({
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
-  const dialogo = useRef<HTMLDialogElement>(null);
+  const [aberto, setAberto] = useState(false);
   const listaOrigens = useId();
   const [estado, acao, aEnviar] = useActionState(async (anterior: Awaited<ReturnType<typeof editarProposta>>, f: FormData) => {
     const r = await editarProposta(anterior, f);
 
     if (!r?.erro) {
-      dialogo.current?.close();
+      setAberto(false);
     }
 
     return r;
@@ -44,64 +48,71 @@ export default function EditarProposta({
   useToastEstado(estado);
 
   return (
-    <>
-      <button className="text-gray-700 hover:underline" onClick={() => dialogo.current?.showModal()}>
-        Editar
-      </button>
+    <Dialog open={aberto} onOpenChange={setAberto}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="sm" title="Editar proposta" aria-label={`Editar proposta de ${p.doente}`}>
+          <Pencil />
+          <span className="hidden 2xl:inline">Editar</span>
+        </Button>
+      </DialogTrigger>
 
-      <dialog ref={dialogo} className="m-auto w-full max-w-2xl rounded border border-gray-200 p-0 text-left whitespace-normal backdrop:bg-black/30">
-        <form action={acao} className="p-4 grid gap-4 sm:grid-cols-2">
-          <h2 className="sm:col-span-2 font-semibold">Editar proposta · {p.doente}</h2>
-          <input type="hidden" name="id" value={p.id} />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Editar proposta</DialogTitle>
+          <DialogDescription>{p.doente}</DialogDescription>
+        </DialogHeader>
 
-          <label className="block text-sm">
-            <span className="block mb-1 text-gray-700">Origem</span>
-            <input name="origem" required defaultValue={p.origem} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" className={campo} />
-          <datalist id={listaOrigens}>
-            {origens.map((o) => (
-              <option key={o} value={o} />
-            ))}
-          </datalist>
-          </label>
-          <label className="block text-sm">
-            <span className="block mb-1 text-gray-700">Prioridade</span>
-            <select name="prioridade_id" defaultValue={p.prioridadeId} className={campo}>
-              {prioridades.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="sm:col-span-2">
-            <MultiSelecao nome="patologia" rotulo="Patologias" opcoes={opcoes.patologias} inicial={p.patologia.split('; ')} />
-          </div>
-          <div className="sm:col-span-2">
-            <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} inicial={p.intervencao.split('; ')} />
-          </div>
-          <label className="block text-sm">
-            <span className="block mb-1 text-gray-700">Regime</span>
-            <select name="regime" defaultValue={p.regime} className={campo}>
-              <option value="ambulatorio">Ambulatório</option>
-              <option value="internado">Internado</option>
-            </select>
-          </label>
-          <label className="block text-sm">
-            <span className="block mb-1 text-gray-700">Duração estimada (min)</span>
-            <input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} className={campo} />
-          </label>
+        {aberto && (
+          <form action={acao} className="grid gap-4 p-5 pt-3 sm:grid-cols-2">
+            <input type="hidden" name="id" value={p.id} />
 
+            <Field rotulo="Origem">
+              <Input name="origem" required defaultValue={p.origem} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />
+              <datalist id={listaOrigens}>
+                {opcoes.origens.concat(origens.filter((o) => !opcoes.origens.includes(o))).map((o) => (
+                  <option key={o} value={o} />
+                ))}
+              </datalist>
+            </Field>
+            <Field rotulo="Prioridade">
+              <Select name="prioridade_id" defaultValue={p.prioridadeId} className="w-full">
+                {prioridades.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-          <div className="sm:col-span-2 flex gap-3">
-            <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
-              Guardar
-            </button>
-            <button type="button" className="text-sm text-gray-600 hover:underline" onClick={() => dialogo.current?.close()}>
-              Cancelar
-            </button>
-          </div>
-        </form>
-      </dialog>
-    </>
+            <div className="sm:col-span-2">
+              <MultiSelecao nome="patologia" rotulo="Patologias" opcoes={opcoes.patologias} inicial={p.patologia.split('; ')} />
+            </div>
+            <div className="sm:col-span-2">
+              <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} inicial={p.intervencao.split('; ')} />
+            </div>
+
+            <Field rotulo="Regime">
+              <Select name="regime" defaultValue={p.regime} className="w-full">
+                <option value="ambulatorio">Ambulatório</option>
+                <option value="internado">Internado</option>
+              </Select>
+            </Field>
+            <Field rotulo="Duração estimada (min)">
+              <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} />
+            </Field>
+
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button type="button" variant="outline" onClick={() => setAberto(false)}>
+                Cancelar
+              </Button>
+              <Button disabled={aEnviar}>
+                {aEnviar && <LoaderCircle className="animate-spin" />}
+                Guardar
+              </Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -1,20 +1,14 @@
 'use client';
 
+import { LoaderCircle } from 'lucide-react';
 import { useActionState, useEffect, useId } from 'react';
 import { criarProposta } from '@/app/actions';
+import { Button } from '@/components/ui/button';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
-
-const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
-
-function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
-  return (
-    <label className="block text-sm">
-      <span className="block mb-1 text-gray-700">{rotulo}</span>
-      {children}
-    </label>
-  );
-}
 
 export default function FormProposta({
   blocoId,
@@ -26,6 +20,7 @@ export default function FormProposta({
 }: {
   blocoId: number;
   agendar?: boolean;
+  /** se definido, o formulário está numa janela e não muda de página ao registar */
   onCriada?: (propostaId: number) => void;
   origens: string[];
   prioridades: { id: number; nome: string }[];
@@ -33,6 +28,7 @@ export default function FormProposta({
 }) {
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
   useToastEstado(estado);
+  const listaOrigens = useId();
 
   useEffect(() => {
     if (estado?.id && onCriada) {
@@ -40,58 +36,59 @@ export default function FormProposta({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado]);
-  const listaOrigens = useId();
 
   return (
-    <form action={acao} className={'grid gap-4 sm:grid-cols-2 bg-white p-4 ' + (onCriada ? '' : 'max-w-2xl rounded border border-gray-200')}>
+    <form action={acao} className={'grid gap-4 sm:grid-cols-2 ' + (onCriada ? 'p-5 pt-3' : 'max-w-2xl rounded-xl border bg-card p-5 shadow-sm')}>
       <input type="hidden" name="bloco_id" value={blocoId} />
       {agendar && <input type="hidden" name="agendar" value="1" />}
       {onCriada && <input type="hidden" name="modal" value="1" />}
 
-      <Campo rotulo="Nome do doente">
-        <input name="nome" required className={campo} />
-      </Campo>
-      <Campo rotulo="N.º de processo">
-        <input name="numero_processo" required className={campo} />
-      </Campo>
-      <Campo rotulo="Origem">
-        <input name="origem" required list={listaOrigens} placeholder="Escolher ou escrever uma nova…" className={campo} />
-          <datalist id={listaOrigens}>
-            {origens.map((o) => (
-              <option key={o} value={o} />
-            ))}
-          </datalist>
-      </Campo>
-      <Campo rotulo="Prioridade">
-        <select name="prioridade_id" required defaultValue={prioridades.at(-1)?.id} className={campo}>
+      <Field rotulo="Nome do doente">
+        <Input name="nome" required autoComplete="off" />
+      </Field>
+      <Field rotulo="N.º de processo">
+        <Input name="numero_processo" required autoComplete="off" />
+      </Field>
+      <Field rotulo="Origem">
+        <Input name="origem" required list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />
+        <datalist id={listaOrigens}>
+          {origens.map((o) => (
+            <option key={o} value={o} />
+          ))}
+        </datalist>
+      </Field>
+      <Field rotulo="Prioridade">
+        <Select name="prioridade_id" required defaultValue={prioridades.at(-1)?.id} className="w-full">
           {prioridades.map((p) => (
             <option key={p.id} value={p.id}>
               {p.nome}
             </option>
           ))}
-        </select>
-      </Campo>
+        </Select>
+      </Field>
+
       <div className="sm:col-span-2">
         <MultiSelecao nome="patologia" rotulo="Patologias" opcoes={opcoes.patologias} />
       </div>
       <div className="sm:col-span-2">
         <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} />
       </div>
-      <Campo rotulo="Regime">
-        <select name="regime" className={campo}>
+
+      <Field rotulo="Regime">
+        <Select name="regime" className="w-full">
           <option value="ambulatorio">Ambulatório</option>
           <option value="internado">Internado</option>
-        </select>
-      </Campo>
-      <Campo rotulo="Duração estimada (min)">
-        <input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} className={campo} />
-      </Campo>
+        </Select>
+      </Field>
+      <Field rotulo="Duração estimada (min)">
+        <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} />
+      </Field>
 
-
-      <div className="sm:col-span-2">
-        <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50">
+      <div className="flex justify-end sm:col-span-2">
+        <Button disabled={aEnviar}>
+          {aEnviar && <LoaderCircle className="animate-spin" />}
           {agendar ? 'Registar e escolher o dia' : 'Registar em lista'}
-        </button>
+        </Button>
       </div>
     </form>
   );
