@@ -1,11 +1,23 @@
 'use client';
 
-import { useActionState } from 'react';
+import { LoaderCircle, Plus, Search, ShieldCheck, UserCog, X } from 'lucide-react';
+import { useState } from 'react';
 import { atribuirAcesso, criarUtilizador, editarUtilizador, removerAcesso } from '@/app/actions';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Select } from '@/components/ui/select';
 import type { UtilizadorLinha } from '@/lib/utilizadores';
-import { mostrarResultado, useToastEstado } from './Toast';
+import { mostrarResultado } from './Toast';
+import { useAcaoForm } from './useAcaoForm';
 
 type Bloco = { id: number; nome: string };
+type Dialogo = { tipo: 'novo' } | { tipo: 'editar'; id: number } | { tipo: 'acessos'; id: number } | null;
 
 const ROTULO: Record<string, string> = {
   cirurgiao: 'Cirurgião',
@@ -15,130 +27,135 @@ const ROTULO: Record<string, string> = {
   admin: 'Admin do bloco',
 };
 
-const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
-const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50';
+const iniciais = (nome: string) =>
+  nome
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
 
-function SelectPerfil({ perfis, obrigatorio }: { perfis: string[]; obrigatorio: boolean }) {
+function Botao({ aEnviar, children }: { aEnviar: boolean; children: React.ReactNode }) {
   return (
-    <select name="perfil" required={obrigatorio} className={campo}>
-      {!obrigatorio && <option value="">— sem bloco —</option>}
-      {perfis.map((p) => (
-        <option key={p} value={p}>
-          {ROTULO[p]}
-        </option>
-      ))}
-    </select>
+    <Button disabled={aEnviar}>
+      {aEnviar && <LoaderCircle className="animate-spin" />}
+      {children}
+    </Button>
   );
 }
 
 function SelectBloco({ blocos, obrigatorio }: { blocos: Bloco[]; obrigatorio: boolean }) {
   return (
-    <select name="bloco_id" required={obrigatorio} className={campo}>
+    <Select name="bloco_id" required={obrigatorio} className="w-full">
       {!obrigatorio && <option value="">— sem bloco —</option>}
       {blocos.map((b) => (
         <option key={b.id} value={b.id}>
           {b.nome}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
-function Novo({ blocos, perfis }: { blocos: Bloco[]; perfis: string[] }) {
-  const [estado, acao, aEnviar] = useActionState(criarUtilizador, undefined);
-  useToastEstado(estado);
-
+function SelectPerfil({ perfis, obrigatorio }: { perfis: string[]; obrigatorio: boolean }) {
   return (
-    <details className="rounded border border-gray-200 bg-white">
-      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">+ Novo utilizador</summary>
-      <form action={acao} className="p-3 flex flex-wrap items-end gap-3 border-t border-gray-100">
-        <label className="text-xs text-gray-600">
-          Nome
-          <input name="nome" required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Email
-          <input name="email" type="email" required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Palavra-passe (mín. 10)
-          <input name="palavra" type="password" required minLength={10} autoComplete="new-password" className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Bloco
-          <SelectBloco blocos={blocos} obrigatorio={false} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Perfil
-          <SelectPerfil perfis={perfis} obrigatorio={false} />
-        </label>
-        <button disabled={aEnviar} className={botao}>
-          Criar
-        </button>
-      </form>
-    </details>
+    <Select name="perfil" required={obrigatorio} className="w-full">
+      {!obrigatorio && <option value="">— sem perfil —</option>}
+      {perfis.map((p) => (
+        <option key={p} value={p}>
+          {ROTULO[p]}
+        </option>
+      ))}
+    </Select>
   );
 }
 
-function Linha({ u, blocos, perfis, eu }: { u: UtilizadorLinha; blocos: Bloco[]; perfis: string[]; eu: boolean }) {
-  const [edicao, editar, aGuardar] = useActionState(editarUtilizador, undefined);
-  const [acesso, atribuir, aAtribuir] = useActionState(atribuirAcesso, undefined);
-  useToastEstado(edicao);
-  useToastEstado(acesso);
+function FormNovo({ blocos, perfis, aoConcluir }: { blocos: Bloco[]; perfis: string[]; aoConcluir: () => void }) {
+  const [enviar, aEnviar] = useAcaoForm(criarUtilizador, aoConcluir);
 
   return (
-    <li className="rounded border border-gray-200 bg-white p-3 space-y-3">
-      <form action={editar} className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="id" value={u.id} />
-        <label className="text-xs text-gray-600">
-          Nome
-          <input name="nome" defaultValue={u.nome} required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Email
-          <input name="email" type="email" defaultValue={u.email} required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Nova palavra-passe
-          <input name="palavra" type="password" minLength={10} autoComplete="new-password" placeholder="(manter)" className={campo + ' block'} />
-        </label>
-        <label className="text-sm flex items-center gap-1 pb-1">
-          <input type="checkbox" name="ativo" defaultChecked={u.ativo} disabled={eu} />
-          Ativo
-        </label>
-        {eu && <input type="hidden" name="ativo" value="on" />}
-        <button disabled={aGuardar} className={botao}>
-          Guardar
-        </button>
-        {u.isAdmin && <span className="text-xs px-2 py-0.5 rounded bg-indigo-100 text-indigo-800">Administrador</span>}
-      </form>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {u.acessos.length === 0 && <span className="text-gray-500">Sem acesso a blocos.</span>}
-        {u.acessos.map((a) => (
-          <span key={a.blocoId} className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5">
-            {a.bloco} · {ROTULO[a.perfil] ?? a.perfil}
-            {!eu && (
-              <button type="button" aria-label="Remover acesso" className="text-gray-500 hover:text-red-600" onClick={async () => mostrarResultado(await removerAcesso(u.id, a.blocoId))}>
-                ×
-              </button>
-            )}
-          </span>
-        ))}
+    <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-2">
+      <Field rotulo="Nome">
+        <Input name="nome" required autoComplete="off" />
+      </Field>
+      <Field rotulo="Email">
+        <Input name="email" type="email" required autoComplete="off" />
+      </Field>
+      <Field rotulo="Palavra-passe" dica="Mínimo de 10 caracteres." className="sm:col-span-2">
+        <Input name="palavra" type="password" required minLength={10} autoComplete="new-password" />
+      </Field>
+      <Field rotulo="Bloco (opcional)">
+        <SelectBloco blocos={blocos} obrigatorio={false} />
+      </Field>
+      <Field rotulo="Perfil (opcional)">
+        <SelectPerfil perfis={perfis} obrigatorio={false} />
+      </Field>
+      <div className="flex justify-end sm:col-span-2">
+        <Botao aEnviar={aEnviar}>Criar utilizador</Botao>
       </div>
+    </form>
+  );
+}
 
-      {!eu && (
-        <form action={atribuir} className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="user_id" value={u.id} />
+function FormEditar({ u, eu, aoConcluir }: { u: UtilizadorLinha; eu: boolean; aoConcluir: () => void }) {
+  const [enviar, aEnviar] = useAcaoForm(editarUtilizador, aoConcluir);
+
+  return (
+    <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-2">
+      <input type="hidden" name="id" value={u.id} />
+      <Field rotulo="Nome">
+        <Input name="nome" defaultValue={u.nome} required />
+      </Field>
+      <Field rotulo="Email (usado para entrar)">
+        <Input name="email" type="email" defaultValue={u.email} required autoComplete="off" />
+      </Field>
+      <Field rotulo="Nova palavra-passe" dica="Deixe em branco para manter a atual." className="sm:col-span-2">
+        <Input name="palavra" type="password" minLength={10} autoComplete="new-password" />
+      </Field>
+      <label className="flex items-center gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="ativo" defaultChecked={u.ativo} disabled={eu} className="size-4 accent-[var(--primary)]" />
+        Conta ativa
+        {eu && <span className="text-xs text-muted-foreground">(não pode desativar a sua própria conta)</span>}
+      </label>
+      {eu && <input type="hidden" name="ativo" value="on" />}
+      <div className="flex justify-end sm:col-span-2">
+        <Botao aEnviar={aEnviar}>Guardar</Botao>
+      </div>
+    </form>
+  );
+}
+
+function Acessos({ u, blocos, perfis }: { u: UtilizadorLinha; blocos: Bloco[]; perfis: string[] }) {
+  const [enviar, aEnviar] = useAcaoForm(atribuirAcesso);
+
+  return (
+    <div className="space-y-4 p-5 pt-3">
+      <ul className="space-y-2">
+        {u.acessos.length === 0 && <li className="text-sm text-muted-foreground">Sem acesso a blocos.</li>}
+        {u.acessos.map((a) => (
+          <li key={a.blocoId} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+            <span>
+              <span className="font-medium">{a.bloco}</span> · {ROTULO[a.perfil] ?? a.perfil}
+            </span>
+            <Button variant="ghost" size="icon" aria-label={`Remover acesso ao ${a.bloco}`} className="size-7" onClick={async () => mostrarResultado(await removerAcesso(u.id, a.blocoId))}>
+              <X />
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      <form action={enviar} className="grid gap-3 rounded-lg bg-muted/50 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <input type="hidden" name="user_id" value={u.id} />
+        <Field rotulo="Bloco">
           <SelectBloco blocos={blocos} obrigatorio />
+        </Field>
+        <Field rotulo="Perfil">
           <SelectPerfil perfis={perfis} obrigatorio />
-          <button disabled={aAtribuir} className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50">
-            Atribuir / alterar perfil
-          </button>
-        </form>
-      )}
-
-    </li>
+        </Field>
+        <Botao aEnviar={aEnviar}>Atribuir</Botao>
+      </form>
+      <p className="text-xs text-muted-foreground">Atribuir a um bloco onde já tem acesso altera o perfil.</p>
+    </div>
   );
 }
 
@@ -153,14 +170,111 @@ export default function GestaoUtilizadores({
   perfis: string[];
   euId: number;
 }) {
+  const [busca, setBusca] = useState('');
+  const [dialogo, setDialogo] = useState<Dialogo>(null);
+  const fechar = () => setDialogo(null);
+
+  const q = busca.trim().toLowerCase();
+  const lista = q ? utilizadores.filter((u) => u.nome.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)) : utilizadores;
+  const alvo = dialogo && dialogo.tipo !== 'novo' ? utilizadores.find((u) => u.id === dialogo.id) : undefined;
+
   return (
-    <div className="space-y-3">
-      <Novo blocos={blocos} perfis={perfis} />
-      <ul className="space-y-3">
-        {utilizadores.map((u) => (
-          <Linha key={u.id} u={u} blocos={blocos} perfis={perfis} eu={u.id === euId} />
-        ))}
-      </ul>
-    </div>
+    <>
+      <PageHeader titulo="Utilizadores" descricao="Contas, perfis e acessos aos blocos.">
+        <Button onClick={() => setDialogo({ tipo: 'novo' })}>
+          <Plus />
+          Novo utilizador
+        </Button>
+      </PageHeader>
+
+      <div className="relative max-w-sm">
+        <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+        <Input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Pesquisar por nome ou email…" aria-label="Pesquisar utilizadores" className="pl-8" />
+      </div>
+
+      {lista.length === 0 ? (
+        <EmptyState icon={UserCog} titulo="Nenhum utilizador encontrado" descricao="Experimente outra pesquisa." />
+      ) : (
+        <ul className="space-y-3">
+          {lista.map((u) => {
+            const eu = u.id === euId;
+
+            return (
+              <li key={u.id}>
+                <Card className="flex flex-wrap items-center gap-4 p-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-foreground">{iniciais(u.nome)}</span>
+
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{u.nome}</span>
+                      {u.isAdmin && (
+                        <Badge>
+                          <ShieldCheck className="mr-1 size-3" />
+                          Administrador
+                        </Badge>
+                      )}
+                      {!u.ativo && <Badge variant="destructive">Inativo</Badge>}
+                      {eu && <Badge variant="muted">Você</Badge>}
+                    </div>
+                    <p className="truncate text-sm text-muted-foreground">{u.email}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {u.acessos.length === 0 && <span className="text-xs text-muted-foreground">Sem acesso a blocos</span>}
+                      {u.acessos.map((a) => (
+                        <Badge key={a.blocoId} variant="muted">
+                          {a.bloco} · {ROTULO[a.perfil] ?? a.perfil}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {!eu && (
+                      <Button variant="outline" size="sm" onClick={() => setDialogo({ tipo: 'acessos', id: u.id })}>
+                        Acessos
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" onClick={() => setDialogo({ tipo: 'editar', id: u.id })}>
+                      Editar
+                    </Button>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Dialog open={!!dialogo} onOpenChange={(a) => !a && fechar()}>
+        <DialogContent className="max-w-xl">
+          {dialogo?.tipo === 'novo' && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Novo utilizador</DialogTitle>
+                <DialogDescription>Crie a conta e, se quiser, já atribua um bloco e um perfil.</DialogDescription>
+              </DialogHeader>
+              <FormNovo blocos={blocos} perfis={perfis} aoConcluir={fechar} />
+            </>
+          )}
+          {dialogo?.tipo === 'editar' && alvo && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Editar utilizador</DialogTitle>
+                <DialogDescription>{alvo.nome}</DialogDescription>
+              </DialogHeader>
+              <FormEditar key={alvo.id} u={alvo} eu={alvo.id === euId} aoConcluir={fechar} />
+            </>
+          )}
+          {dialogo?.tipo === 'acessos' && alvo && (
+            <>
+              <DialogHeader>
+                <DialogTitle>Acessos e perfis</DialogTitle>
+                <DialogDescription>{alvo.nome}</DialogDescription>
+              </DialogHeader>
+              <Acessos u={alvo} blocos={blocos} perfis={perfis} />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

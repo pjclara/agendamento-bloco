@@ -1,53 +1,86 @@
 'use client';
 
-import { useActionState } from 'react';
+import { KeyRound, LoaderCircle, UserRound } from 'lucide-react';
 import { atualizarConta, mudarPalavra } from '@/app/actions';
-import { useToastEstado } from './Toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { useRef } from 'react';
+import { useAcaoForm } from './useAcaoForm';
 
-const campo = 'w-full rounded border border-gray-300 px-2 py-1.5 text-sm';
-const botao = 'rounded bg-indigo-600 text-white px-4 py-2 text-sm font-medium disabled:opacity-50';
+const iniciais = (nome: string) =>
+  nome
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
 
 export default function MinhaConta({ nome, email }: { nome: string; email: string }) {
-  const [dados, guardar, aGuardar] = useActionState(atualizarConta, undefined);
-  const [pal, mudar, aMudar] = useActionState(mudarPalavra, undefined);
-  useToastEstado(dados);
-  useToastEstado(pal);
+  const refPalavra = useRef<HTMLFormElement>(null);
+  const [guardar, aGuardar] = useAcaoForm(atualizarConta);
+  const [mudar, aMudar] = useAcaoForm(mudarPalavra, () => refPalavra.current?.reset());
 
   return (
-    <div className="max-w-md space-y-6">
-      <form action={guardar} className="rounded border border-gray-200 bg-white p-4 space-y-3">
-        <h2 className="font-medium">Dados</h2>
-        <label className="block text-sm">
-          <span className="block mb-1 text-gray-700">Nome</span>
-          <input name="nome" defaultValue={nome} required className={campo} />
-        </label>
-        <label className="block text-sm">
-          <span className="block mb-1 text-gray-700">Email (usado para entrar)</span>
-          <input name="email" type="email" defaultValue={email} required autoComplete="username" className={campo} />
-        </label>
-        <button disabled={aGuardar} className={botao}>
-          Guardar
-        </button>
-      </form>
+    <>
+      <PageHeader titulo="A minha conta" descricao="Os seus dados de acesso." />
 
-      <form action={mudar} key={pal?.info} className="rounded border border-gray-200 bg-white p-4 space-y-3">
-        <h2 className="font-medium">Mudar palavra-passe</h2>
-        <label className="block text-sm">
-          <span className="block mb-1 text-gray-700">Palavra-passe atual</span>
-          <input name="atual" type="password" required autoComplete="current-password" className={campo} />
-        </label>
-        <label className="block text-sm">
-          <span className="block mb-1 text-gray-700">Nova palavra-passe (mín. 10 caracteres)</span>
-          <input name="nova" type="password" required minLength={10} autoComplete="new-password" className={campo} />
-        </label>
-        <label className="block text-sm">
-          <span className="block mb-1 text-gray-700">Repetir nova palavra-passe</span>
-          <input name="confirmacao" type="password" required minLength={10} autoComplete="new-password" className={campo} />
-        </label>
-        <button disabled={aMudar} className={botao}>
-          Mudar palavra-passe
-        </button>
-      </form>
-    </div>
+      <div className="grid max-w-3xl gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UserRound className="size-4 text-primary" />
+              Dados
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form action={guardar} className="space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="grid size-12 place-items-center rounded-full bg-accent text-base font-semibold text-accent-foreground">{iniciais(nome)}</span>
+                <p className="text-sm text-muted-foreground">{email}</p>
+              </div>
+              <Field rotulo="Nome">
+                <Input name="nome" defaultValue={nome} required />
+              </Field>
+              <Field rotulo="Email" dica="É o email que usa para entrar.">
+                <Input name="email" type="email" defaultValue={email} required autoComplete="username" />
+              </Field>
+              <Button disabled={aGuardar}>
+                {aGuardar && <LoaderCircle className="animate-spin" />}
+                Guardar
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyRound className="size-4 text-primary" />
+              Palavra-passe
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form ref={refPalavra} action={mudar} className="space-y-4">
+              <Field rotulo="Palavra-passe atual">
+                <Input name="atual" type="password" required autoComplete="current-password" />
+              </Field>
+              <Field rotulo="Nova palavra-passe" dica="Mínimo de 10 caracteres.">
+                <Input name="nova" type="password" required minLength={10} autoComplete="new-password" />
+              </Field>
+              <Field rotulo="Repetir nova palavra-passe">
+                <Input name="confirmacao" type="password" required minLength={10} autoComplete="new-password" />
+              </Field>
+              <Button disabled={aMudar}>
+                {aMudar && <LoaderCircle className="animate-spin" />}
+                Mudar palavra-passe
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </>
   );
 }

@@ -4,12 +4,6 @@ import { listarOpcoes } from '@/lib/opcoes';
 
 export default async function Opcoes() {
   await exigeAdmin();
-  const opcoes = await listarOpcoes();
 
-  return (
-    <>
-      <h1 className="text-xl font-semibold">Listas de opções</h1>
-      <GestaoOpcoes opcoes={opcoes} />
-    </>
-  );
+  return <GestaoOpcoes opcoes={await listarOpcoes()} />;
 }

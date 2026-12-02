@@ -1,4 +1,6 @@
 import FormProposta from '@/components/FormProposta';
+import PermissaoNegada from '@/components/PermissaoNegada';
+import { PageHeader } from '@/components/ui/page-header';
 import { listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
@@ -11,15 +13,15 @@ export default async function NovaProposta({ searchParams }: { searchParams: Pro
   }
 
   if (!['cirurgiao', 'coordenacao', 'admin'].includes(bloco.perfil)) {
-    return <p className="text-gray-600">Só cirurgiões e coordenação podem registar propostas.</p>;
+    return <PermissaoNegada descricao="Só cirurgiões e coordenação podem registar propostas." />;
   }
 
-  const opcoes = await opcoesDoCatalogo();
+  const [opcoes, prioridades] = await Promise.all([opcoesDoCatalogo(), listarPrioridades()]);
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Nova proposta cirúrgica · {bloco.nome}</h1>
-      <FormProposta blocoId={bloco.id} agendar={sp.agendar === '1'} origens={opcoes.origens} prioridades={await listarPrioridades()} opcoes={opcoes} />
+      <PageHeader titulo="Nova proposta cirúrgica" descricao={`${bloco.nome} · regista o doente na lista de espera.`} />
+      <FormProposta blocoId={bloco.id} agendar={sp.agendar === '1'} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />
     </>
   );
 }

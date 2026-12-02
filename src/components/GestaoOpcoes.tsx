@@ -1,75 +1,94 @@
 'use client';
 
-import { useActionState } from 'react';
+import { Plus, Save, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { apagarOpcao, criarOpcao, renomearOpcao } from '@/app/actions';
-import { useToastEstado } from './Toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmarDialogo, type PedidoConfirmacao } from '@/components/ui/confirm-dialog';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { useAcaoForm } from './useAcaoForm';
 
 type Opcao = { id: number; tipo: string; nome: string };
 
-const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
-const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50';
-
 function Nova({ tipo, rotulo }: { tipo: string; rotulo: string }) {
-  const [estado, acao, aEnviar] = useActionState(criarOpcao, undefined);
-  useToastEstado(estado);
+  const ref = useRef<HTMLFormElement>(null);
+  const [enviar, aEnviar] = useAcaoForm(criarOpcao, () => ref.current?.reset());
 
   return (
-    <form action={acao} className="flex flex-wrap items-center gap-2">
+    <form ref={ref} action={enviar} className="flex gap-2 px-4 pb-3">
       <input type="hidden" name="tipo" value={tipo} />
-      <input name="nome" required placeholder={`Nova ${rotulo}`} className={campo + ' flex-1 min-w-48'} />
-      <button disabled={aEnviar} className={botao}>
+      <Input name="nome" required placeholder={`Nova ${rotulo}…`} aria-label={`Nova ${rotulo}`} autoComplete="off" />
+      <Button disabled={aEnviar}>
+        <Plus />
         Adicionar
-      </button>
+      </Button>
     </form>
   );
 }
 
-function Linha({ o }: { o: Opcao }) {
-  const [estado, acao, aEnviar] = useActionState(renomearOpcao, undefined);
-  useToastEstado(estado);
+function Linha({ o, aoApagar }: { o: Opcao; aoApagar: (o: Opcao) => void }) {
+  const [enviar, aEnviar] = useAcaoForm(renomearOpcao);
 
   return (
-    <li className="py-2 space-y-1">
-      <form action={acao} className="flex flex-wrap items-center gap-2">
+    <li>
+      <form action={enviar} className="flex items-center gap-2 px-4 py-2">
         <input type="hidden" name="id" value={o.id} />
-        <input name="nome" defaultValue={o.nome} required className={campo + ' flex-1 min-w-48'} />
-        <button disabled={aEnviar} className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50 disabled:opacity-50">
-          Guardar
-        </button>
-        <button
-          type="button"
-          className="text-red-600 text-sm hover:underline"
-          onClick={() => window.confirm(`Apagar "${o.nome}" do catálogo? As propostas existentes mantêm o texto.`) && apagarOpcao(o.id)}
-        >
-          Apagar
-        </button>
+        <Input name="nome" defaultValue={o.nome} required aria-label="Nome" className="h-8 border-transparent bg-transparent shadow-none hover:border-input focus-visible:bg-card" />
+        <Button variant="ghost" size="icon" className="size-8 shrink-0" disabled={aEnviar} aria-label={`Guardar ${o.nome}`} title="Guardar">
+          <Save />
+        </Button>
+        <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-destructive hover:text-destructive" aria-label={`Apagar ${o.nome}`} title="Apagar" onClick={() => aoApagar(o)}>
+          <Trash2 />
+        </Button>
       </form>
     </li>
   );
 }
 
-function Secao({ titulo, tipo, rotulo, opcoes }: { titulo: string; tipo: string; rotulo: string; opcoes: Opcao[] }) {
+function Secao({ titulo, tipo, rotulo, opcoes, aoApagar }: { titulo: string; tipo: string; rotulo: string; opcoes: Opcao[]; aoApagar: (o: Opcao) => void }) {
   return (
-    <section className="rounded border border-gray-200 bg-white p-3 space-y-3">
-      <h2 className="font-medium">{titulo}</h2>
+    <Card className="flex flex-col">
+      <CardHeader>
+        <CardTitle>
+          {titulo} <span className="text-sm font-normal text-muted-foreground">({opcoes.length})</span>
+        </CardTitle>
+      </CardHeader>
       <Nova tipo={tipo} rotulo={rotulo} />
-      <ul className="divide-y divide-gray-100">
-        {opcoes.length === 0 && <li className="py-2 text-sm text-gray-500">Sem opções.</li>}
+      <ul className="max-h-[28rem] divide-y overflow-y-auto border-t">
+        {opcoes.length === 0 && <li className="px-4 py-6 text-center text-sm text-muted-foreground">Sem opções.</li>}
         {opcoes.map((o) => (
-          <Linha key={o.id} o={o} />
+          <Linha key={o.id} o={o} aoApagar={aoApagar} />
         ))}
       </ul>
-      <p className="text-xs text-gray-500">Mudar o nome atualiza também as propostas que a usam. Apagar só tira das sugestões.</p>
-    </section>
+    </Card>
   );
 }
 
 export default function GestaoOpcoes({ opcoes }: { opcoes: Opcao[] }) {
+  const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+
+  const apagar = (o: Opcao) =>
+    setPedido({
+      titulo: 'Apagar opção',
+      descricao: `“${o.nome}” deixa de ser sugerida nos formulários. As propostas existentes mantêm o texto.`,
+      rotulo: 'Apagar',
+      destrutivo: true,
+      acao: () => apagarOpcao(o.id),
+    });
+
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <Secao titulo="Patologias" tipo="patologia" rotulo="patologia" opcoes={opcoes.filter((o) => o.tipo === 'patologia')} />
-      <Secao titulo="Intervenções" tipo="intervencao" rotulo="intervenção" opcoes={opcoes.filter((o) => o.tipo === 'intervencao')} />
-      <Secao titulo="Origens" tipo="origem" rotulo="origem" opcoes={opcoes.filter((o) => o.tipo === 'origem')} />
-    </div>
+    <>
+      <PageHeader titulo="Listas de opções" descricao="Patologias, intervenções e origens sugeridas nos formulários. Renomear atualiza também as propostas que a usam." />
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Secao titulo="Patologias" tipo="patologia" rotulo="patologia" opcoes={opcoes.filter((o) => o.tipo === 'patologia')} aoApagar={apagar} />
+        <Secao titulo="Intervenções" tipo="intervencao" rotulo="intervenção" opcoes={opcoes.filter((o) => o.tipo === 'intervencao')} aoApagar={apagar} />
+        <Secao titulo="Origens" tipo="origem" rotulo="origem" opcoes={opcoes.filter((o) => o.tipo === 'origem')} aoApagar={apagar} />
+      </div>
+
+      <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
+    </>
   );
 }

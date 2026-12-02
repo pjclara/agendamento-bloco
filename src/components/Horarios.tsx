@@ -1,8 +1,21 @@
 'use client';
 
-import { useActionState, useState, useTransition } from 'react';
+import { CalendarClock, CalendarPlus, LoaderCircle, Plus, Power, Trash2 } from 'lucide-react';
+import { useState, useTransition } from 'react';
 import { ativarHorario, criarHorario, gerarSessoes, removerHorario } from '@/app/actions';
-import { mostrarResultado, useToastEstado } from './Toast';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmarDialogo, type PedidoConfirmacao } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { Select } from '@/components/ui/select';
+import { cn } from '@/lib/cn';
+import { mostrarResultado } from './Toast';
+import { useAcaoForm } from './useAcaoForm';
 
 type Pessoa = { id: number; nome: string };
 type Horario = {
@@ -17,137 +30,171 @@ type Horario = {
 };
 
 const DIAS = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
-const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
 
-export default function Horarios({ blocoId, horarios, equipa }: { blocoId: number; horarios: Horario[]; equipa: Pessoa[] }) {
-  const [estado, acao, aEnviar] = useActionState(criarHorario, undefined);
-  useToastEstado(estado);
-  const [ocupado, iniciar] = useTransition();
-  const [de, setDe] = useState(() => new Date().toLocaleDateString('sv-SE'));
-  const [semanas, setSemanas] = useState(8);
+function FormHorario({ blocoId, equipa, aoConcluir }: { blocoId: number; equipa: Pessoa[]; aoConcluir: () => void }) {
+  const [enviar, aEnviar] = useAcaoForm(criarHorario, aoConcluir);
 
-  const executar = (fn: () => Promise<{ erro?: string; info?: string } | undefined>) =>
-    iniciar(async () => {
-      const r = await fn();
-      mostrarResultado(r);
-    });
-
-  const select = (nome: string, rotulo: string, obrigatorio: boolean) => (
-    <label className="text-xs text-gray-600">
-      {rotulo}
-      <select name={nome} required={obrigatorio} className={campo + ' block'}>
+  const pessoa = (nome: string, rotulo: string, obrigatorio: boolean) => (
+    <Field rotulo={rotulo}>
+      <Select name={nome} required={obrigatorio} className="w-full">
         {!obrigatorio && <option value="">—</option>}
         {equipa.map((p) => (
           <option key={p.id} value={p.id}>
             {p.nome}
           </option>
         ))}
-      </select>
-    </label>
+      </Select>
+    </Field>
   );
 
   return (
-    <div className="space-y-4">
-      <form action={acao} className="rounded border border-gray-200 bg-white p-3 flex flex-wrap items-end gap-3">
-        <input type="hidden" name="bloco_id" value={blocoId} />
-        <label className="text-xs text-gray-600">
-          Dia
-          <select name="dia_semana" className={campo + ' block'}>
-            {DIAS.slice(1, 6).map((d, i) => (
-              <option key={d} value={i + 1}>
-                {d}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-xs text-gray-600">
-          Início
-          <input type="time" name="inicio" required defaultValue="08:00" className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Fim
-          <input type="time" name="fim" required defaultValue="14:00" className={campo + ' block'} />
-        </label>
-        {select('cirurgiao_id', 'Cirurgião', true)}
-        {select('ajudante_id', 'Ajudante', false)}
-        {select('anestesista_id', 'Anestesista', false)}
-        <button disabled={aEnviar} className="rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50">
-          Adicionar
-        </button>
-      </form>
-
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="text-xs text-gray-600">
-          A partir de
-          <input type="date" value={de} onChange={(e) => setDe(e.target.value)} className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Semanas
-          <input
-            type="number"
-            min={1}
-            max={52}
-            value={semanas}
-            onChange={(e) => setSemanas(Number(e.target.value))}
-            className={campo + ' block w-20'}
-          />
-        </label>
-        <button
-          disabled={ocupado || !de}
-          onClick={() => executar(() => gerarSessoes(blocoId, de, semanas))}
-          className="rounded border border-indigo-600 text-indigo-700 px-3 py-1.5 text-sm hover:bg-indigo-50 disabled:opacity-50"
-        >
-          Gerar sessões
-        </button>
-        <span className="text-xs text-gray-500">Corre também automaticamente à segunda-feira (próximas 8 semanas).</span>
+    <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-3">
+      <input type="hidden" name="bloco_id" value={blocoId} />
+      <Field rotulo="Dia da semana">
+        <Select name="dia_semana" className="w-full">
+          {DIAS.slice(1, 6).map((d, i) => (
+            <option key={d} value={i + 1}>
+              {d}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field rotulo="Início">
+        <Input type="time" name="inicio" required defaultValue="08:00" />
+      </Field>
+      <Field rotulo="Fim">
+        <Input type="time" name="fim" required defaultValue="14:00" />
+      </Field>
+      {pessoa('cirurgiao_id', 'Cirurgião', true)}
+      {pessoa('ajudante_id', 'Ajudante', false)}
+      {pessoa('anestesista_id', 'Anestesista', false)}
+      <div className="flex justify-end sm:col-span-3">
+        <Button disabled={aEnviar}>
+          {aEnviar && <LoaderCircle className="animate-spin" />}
+          Adicionar horário
+        </Button>
       </div>
+    </form>
+  );
+}
 
+export default function Horarios({ blocoId, nomeBloco, horarios, equipa }: { blocoId: number; nomeBloco: string; horarios: Horario[]; equipa: Pessoa[] }) {
+  const [novo, setNovo] = useState(false);
+  const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+  const [ocupado, iniciar] = useTransition();
+  const [de, setDe] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  const [semanas, setSemanas] = useState(8);
 
-      <div className="overflow-x-auto rounded border border-gray-200 bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-gray-50 text-left text-gray-600">
-            <tr>
-              <th className="px-3 py-2">Dia</th>
-              <th className="px-3 py-2">Horário</th>
-              <th className="px-3 py-2">Cirurgião</th>
-              <th className="px-3 py-2">Ajudante</th>
-              <th className="px-3 py-2">Anestesista</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {horarios.map((h) => (
-              <tr key={h.id} className={h.ativo ? '' : 'text-gray-400'}>
-                <td className="px-3 py-2">{DIAS[h.diaSemana]}</td>
-                <td className="px-3 py-2">
-                  {h.inicio}–{h.fim}
-                </td>
-                <td className="px-3 py-2">{h.cirurgiao}</td>
-                <td className="px-3 py-2">{h.ajudante ?? '—'}</td>
-                <td className="px-3 py-2">{h.anestesista ?? '—'}</td>
-                <td className="px-3 py-2 text-right space-x-3">
-                  <button className="hover:underline" onClick={() => executar(() => ativarHorario(h.id, !h.ativo))}>
-                    {h.ativo ? 'Desativar' : 'Ativar'}
-                  </button>
-                  <button
-                    className="text-red-600 hover:underline"
-                    onClick={() => window.confirm('Apagar este horário? As sessões já geradas mantêm-se (e passam a poder ser editadas e apagadas).') && executar(() => removerHorario(h.id))}
-                  >
-                    Apagar
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {horarios.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-4 text-center text-gray-400">
-                  Ainda sem horários semanais.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
+  return (
+    <>
+      <PageHeader titulo="Horários semanais" descricao={`${nomeBloco} · modelos que geram as sessões de cada semana.`}>
+        <Button onClick={() => setNovo(true)}>
+          <Plus />
+          Novo horário
+        </Button>
+      </PageHeader>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarPlus className="size-4 text-primary" />
+            Gerar sessões
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">Cria as sessões dos horários ativos. Corre também automaticamente à segunda-feira (próximas 8 semanas).</p>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-end gap-3">
+          <Field rotulo="A partir de">
+            <Input type="date" value={de} onChange={(e) => setDe(e.target.value)} className="w-44" />
+          </Field>
+          <Field rotulo="Semanas">
+            <Input type="number" min={1} max={52} value={semanas} onChange={(e) => setSemanas(Number(e.target.value))} className="w-24" />
+          </Field>
+          <Button disabled={ocupado || !de} onClick={() => iniciar(async () => mostrarResultado(await gerarSessoes(blocoId, de, semanas)))}>
+            {ocupado && <LoaderCircle className="animate-spin" />}
+            Gerar sessões
+          </Button>
+        </CardContent>
+      </Card>
+
+      {horarios.length === 0 ? (
+        <EmptyState icon={CalendarClock} titulo="Ainda sem horários semanais" descricao="Crie um horário para gerar as sessões automaticamente.">
+          <Button onClick={() => setNovo(true)}>
+            <Plus />
+            Novo horário
+          </Button>
+        </EmptyState>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-muted/60 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5">Dia</th>
+                  <th className="px-4 py-2.5">Horário</th>
+                  <th className="px-4 py-2.5">Cirurgião</th>
+                  <th className="px-4 py-2.5">Ajudante</th>
+                  <th className="px-4 py-2.5">Anestesista</th>
+                  <th className="px-4 py-2.5">Estado</th>
+                  <th className="px-4 py-2.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {horarios.map((h) => (
+                  <tr key={h.id} className={cn('transition-colors hover:bg-muted/40', !h.ativo && 'text-muted-foreground')}>
+                    <td className="px-4 py-3 font-medium">{DIAS[h.diaSemana]}</td>
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {h.inicio}–{h.fim}
+                    </td>
+                    <td className="px-4 py-3">{h.cirurgiao}</td>
+                    <td className="px-4 py-3">{h.ajudante ?? '—'}</td>
+                    <td className="px-4 py-3">{h.anestesista ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <Badge variant={h.ativo ? 'success' : 'muted'}>{h.ativo ? 'Ativo' : 'Inativo'}</Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="sm" onClick={async () => mostrarResultado(await ativarHorario(h.id, !h.ativo))}>
+                          <Power />
+                          {h.ativo ? 'Desativar' : 'Ativar'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() =>
+                            setPedido({
+                              titulo: 'Apagar horário',
+                              descricao: 'As sessões já geradas mantêm-se e passam a poder ser editadas e apagadas.',
+                              rotulo: 'Apagar horário',
+                              destrutivo: true,
+                              acao: () => removerHorario(h.id),
+                            })
+                          }
+                        >
+                          <Trash2 />
+                          Apagar
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      <Dialog open={novo} onOpenChange={setNovo}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Novo horário semanal</DialogTitle>
+            <DialogDescription>Repete-se todas as semanas, no dia e hora escolhidos.</DialogDescription>
+          </DialogHeader>
+          {novo && <FormHorario blocoId={blocoId} equipa={equipa} aoConcluir={() => setNovo(false)} />}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
+    </>
   );
 }

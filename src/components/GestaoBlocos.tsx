@@ -1,93 +1,133 @@
 'use client';
 
-import { useActionState, useTransition } from 'react';
+import { Building2, LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { apagarBloco, criarBloco, editarBloco } from '@/app/actions';
-import { mostrarResultado, useToastEstado } from './Toast';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { ConfirmarDialogo, type PedidoConfirmacao } from '@/components/ui/confirm-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { useAcaoForm } from './useAcaoForm';
 
 type Bloco = { id: number; nome: string; instituicao: string; propostas: number; sessoes: number; utilizadores: number; horarios: number };
+type Dialogo = { tipo: 'novo' } | { tipo: 'editar'; id: number } | null;
 
-const campo = 'rounded border border-gray-300 px-2 py-1 text-sm';
-const botao = 'rounded bg-indigo-600 text-white px-3 py-1.5 text-sm disabled:opacity-50';
-
-function Novo() {
-  const [estado, acao, aEnviar] = useActionState(criarBloco, undefined);
-  useToastEstado(estado);
+function FormBloco({ b, aoConcluir }: { b?: Bloco; aoConcluir: () => void }) {
+  const [enviar, aEnviar] = useAcaoForm(b ? editarBloco : criarBloco, aoConcluir);
 
   return (
-    <details className="rounded border border-gray-200 bg-white">
-      <summary className="cursor-pointer px-3 py-2 text-sm font-medium">+ Novo bloco</summary>
-      <form action={acao} className="p-3 flex flex-wrap items-end gap-3 border-t border-gray-100">
-        <label className="text-xs text-gray-600">
-          Nome
-          <input name="nome" required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Instituição
-          <input name="instituicao" required className={campo + ' block'} />
-        </label>
-        <button disabled={aEnviar} className={botao}>
-          Criar
-        </button>
-      </form>
-    </details>
-  );
-}
-
-function Linha({ b }: { b: Bloco }) {
-  const [estado, acao, aEnviar] = useActionState(editarBloco, undefined);
-  useToastEstado(estado);
-  const [aApagar, iniciar] = useTransition();
-  const vazio = b.propostas === 0 && b.sessoes === 0;
-
-  return (
-    <li className="rounded border border-gray-200 bg-white p-3">
-      <form action={acao} className="flex flex-wrap items-end gap-3">
-        <input type="hidden" name="id" value={b.id} />
-        <label className="text-xs text-gray-600">
-          Nome
-          <input name="nome" defaultValue={b.nome} required className={campo + ' block'} />
-        </label>
-        <label className="text-xs text-gray-600">
-          Instituição
-          <input name="instituicao" defaultValue={b.instituicao} required className={campo + ' block'} />
-        </label>
-        <button disabled={aEnviar} className={botao}>
-          Guardar
-        </button>
-        <button
-          type="button"
-          disabled={aApagar}
-          className="text-sm text-red-600 hover:underline disabled:opacity-50"
-          onClick={() => {
-            if (
-              window.confirm(
-                `Apagar o bloco "${b.nome}"? Também sai ${b.utilizadores} acesso(s) de utilizadores e ${b.horarios} horário(s). Não se desfaz.`,
-              )
-            ) {
-              iniciar(async () => mostrarResultado(await apagarBloco(b.id)));
-            }
-          }}
-        >
-          Apagar
-        </button>
-        <span className="text-xs text-gray-500">
-          {b.propostas} propostas · {b.sessoes} sessões · {b.utilizadores} utilizadores
-          {!vazio && ' (só se apaga sem propostas nem sessões)'}
-        </span>
-      </form>
-    </li>
+    <form action={enviar} className="grid gap-4 p-5 pt-3">
+      {b && <input type="hidden" name="id" value={b.id} />}
+      <Field rotulo="Nome do bloco">
+        <Input name="nome" defaultValue={b?.nome} required autoComplete="off" />
+      </Field>
+      <Field rotulo="Instituição">
+        <Input name="instituicao" defaultValue={b?.instituicao} required autoComplete="off" />
+      </Field>
+      <div className="flex justify-end">
+        <Button disabled={aEnviar}>
+          {aEnviar && <LoaderCircle className="animate-spin" />}
+          {b ? 'Guardar' : 'Criar bloco'}
+        </Button>
+      </div>
+    </form>
   );
 }
 
 export default function GestaoBlocos({ blocos }: { blocos: Bloco[] }) {
+  const [dialogo, setDialogo] = useState<Dialogo>(null);
+  const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+  const fechar = () => setDialogo(null);
+  const alvo = dialogo?.tipo === 'editar' ? blocos.find((b) => b.id === dialogo.id) : undefined;
+
   return (
-    <div className="space-y-3">
-      <Novo />
-      <ul className="space-y-3">
-        {blocos.map((b) => (
-          <Linha key={b.id} b={b} />
-        ))}
-      </ul>
-    </div>
+    <>
+      <PageHeader titulo="Blocos" descricao="Blocos operatórios e instituições a que pertencem.">
+        <Button onClick={() => setDialogo({ tipo: 'novo' })}>
+          <Plus />
+          Novo bloco
+        </Button>
+      </PageHeader>
+
+      {blocos.length === 0 ? (
+        <EmptyState icon={Building2} titulo="Ainda não há blocos" descricao="Crie o primeiro bloco para poder atribuir utilizadores e sessões.">
+          <Button onClick={() => setDialogo({ tipo: 'novo' })}>
+            <Plus />
+            Novo bloco
+          </Button>
+        </EmptyState>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {blocos.map((b) => {
+            const vazio = b.propostas === 0 && b.sessoes === 0;
+
+            return (
+              <Card key={b.id} className="flex flex-col gap-4 p-4">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-accent-foreground">
+                    <Building2 className="size-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <h2 className="truncate font-semibold">{b.nome}</h2>
+                    <p className="truncate text-sm text-muted-foreground">{b.instituicao}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="muted">{b.propostas} propostas</Badge>
+                  <Badge variant="muted">{b.sessoes} sessões</Badge>
+                  <Badge variant="muted">{b.utilizadores} utilizadores</Badge>
+                  <Badge variant="muted">{b.horarios} horários</Badge>
+                </div>
+
+                <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">
+                  <Button variant="outline" size="sm" onClick={() => setDialogo({ tipo: 'editar', id: b.id })}>
+                    <Pencil />
+                    Editar
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!vazio}
+                    title={vazio ? 'Apagar bloco' : 'Só se apagam blocos sem propostas nem sessões'}
+                    className="text-destructive hover:text-destructive"
+                    onClick={() =>
+                      setPedido({
+                        titulo: 'Apagar bloco',
+                        descricao: `Apagar “${b.nome}”? Saem também ${b.utilizadores} acesso(s) de utilizadores e ${b.horarios} horário(s). Não se desfaz.`,
+                        rotulo: 'Apagar bloco',
+                        destrutivo: true,
+                        acao: () => apagarBloco(b.id),
+                      })
+                    }
+                  >
+                    <Trash2 />
+                    Apagar
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      <Dialog open={!!dialogo} onOpenChange={(a) => !a && fechar()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{dialogo?.tipo === 'editar' ? 'Editar bloco' : 'Novo bloco'}</DialogTitle>
+            <DialogDescription>{alvo ? alvo.nome : 'Nome e instituição do bloco.'}</DialogDescription>
+          </DialogHeader>
+          {dialogo?.tipo === 'novo' && <FormBloco aoConcluir={fechar} />}
+          {dialogo?.tipo === 'editar' && alvo && <FormBloco key={alvo.id} b={alvo} aoConcluir={fechar} />}
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
+    </>
   );
 }
