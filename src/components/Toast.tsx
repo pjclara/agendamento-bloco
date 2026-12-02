@@ -1,5 +1,6 @@
 'use client';
 
+import { CircleAlert, CircleCheck, X } from 'lucide-react';
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Resultado } from '@/app/actions';
 
@@ -59,14 +60,12 @@ export default function Toaster() {
         <div
           key={i.id}
           role={i.tipo === 'erro' ? 'alert' : 'status'}
-          className={
-            'flex items-start gap-2 rounded border px-3 py-2 text-sm shadow-lg ' +
-            (i.tipo === 'erro' ? 'border-red-200 bg-red-50 text-red-800' : 'border-green-200 bg-green-50 text-green-800')
-          }
+          className="animar-entrada flex items-start gap-2.5 rounded-lg border bg-popover px-3 py-2.5 text-sm text-popover-foreground shadow-lg"
         >
+          {i.tipo === 'erro' ? <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" /> : <CircleCheck className="mt-0.5 size-4 shrink-0 text-success" />}
           <span className="flex-1">{i.texto}</span>
-          <button type="button" aria-label="Fechar" className="opacity-60 hover:opacity-100" onClick={() => remover(i.id)}>
-            ×
+          <button type="button" aria-label="Fechar" className="text-muted-foreground hover:text-foreground" onClick={() => remover(i.id)}>
+            <X className="size-4" />
           </button>
         </div>
       ))}

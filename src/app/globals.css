@@ -1,1 +1,144 @@
 @import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Sistema de design: tokens semânticos (índigo / branco / cinza) ---------- */
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --primary: #4f46e5;
+  --primary-foreground: #ffffff;
+  --accent: #eef2ff;
+  --accent-foreground: #3730a3;
+  --destructive: #dc2626;
+  --success: #15803d;
+  --ring: #6366f1;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1020;
+  --foreground: #e6e9f2;
+  --card: #111729;
+  --card-foreground: #e6e9f2;
+  --popover: #141b30;
+  --popover-foreground: #e6e9f2;
+  --muted: #1a2238;
+  --muted-foreground: #94a3b8;
+  --border: #25304a;
+  --input: #334061;
+  --primary: #6366f1;
+  --primary-foreground: #ffffff;
+  --accent: #1e2447;
+  --accent-foreground: #c7d2fe;
+  --destructive: #f87171;
+  --success: #4ade80;
+  --ring: #818cf8;
+  color-scheme: dark;
+
+  /*
+   * Ponte para o modo escuro: os módulos ainda não migrados usam as cores do Tailwind
+   * (white, gray-*, indigo-*, red-*...). Aqui invertem-se, para ficarem legíveis no escuro.
+   */
+  --color-white: #111729;
+  --color-gray-50: #161d33;
+  --color-gray-100: #1a2238;
+  --color-gray-200: #25304a;
+  --color-gray-300: #334061;
+  --color-gray-400: #64748b;
+  --color-gray-500: #94a3b8;
+  --color-gray-600: #a9b4c8;
+  --color-gray-700: #c5cde0;
+  --color-gray-800: #dde3f0;
+  --color-gray-900: #eef1f8;
+  --color-indigo-50: #1e2447;
+  --color-indigo-100: #2a3170;
+  --color-indigo-200: #3a43a0;
+  --color-indigo-500: #818cf8;
+  --color-indigo-600: #6366f1;
+  --color-indigo-700: #a5b4fc;
+  --color-indigo-800: #c7d2fe;
+  --color-indigo-900: #e0e7ff;
+  --color-red-50: #3a1520;
+  --color-red-100: #4c1b28;
+  --color-red-200: #7f2433;
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-green-50: #0f2a1d;
+  --color-green-100: #14392a;
+  --color-green-200: #1f6b45;
+  --color-green-700: #86efac;
+  --color-green-800: #bbf7d0;
+  --color-amber-100: #3b2a0a;
+  --color-amber-800: #fcd34d;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  dialog {
+    background: var(--card);
+    color: var(--card-foreground);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animar-entrada {
+    animation: entrada 0.18s ease-out;
+  }
+
+  @keyframes entrada {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}
