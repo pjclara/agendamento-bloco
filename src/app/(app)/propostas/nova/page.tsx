@@ -2,8 +2,9 @@ import FormProposta from '@/components/FormProposta';
 import { listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
-export default async function NovaProposta({ searchParams }: { searchParams: Promise<{ bloco?: string }> }) {
-  const { bloco } = await contexto((await searchParams).bloco);
+export default async function NovaProposta({ searchParams }: { searchParams: Promise<{ bloco?: string; agendar?: string }> }) {
+  const sp = await searchParams;
+  const { bloco } = await contexto(sp.bloco);
 
   if (!bloco) {
     return null;
@@ -18,7 +19,7 @@ export default async function NovaProposta({ searchParams }: { searchParams: Pro
   return (
     <>
       <h1 className="text-xl font-semibold">Nova proposta cirúrgica · {bloco.nome}</h1>
-      <FormProposta blocoId={bloco.id} origens={opcoes.origens} prioridades={await listarPrioridades()} opcoes={opcoes} />
+      <FormProposta blocoId={bloco.id} agendar={sp.agendar === '1'} origens={opcoes.origens} prioridades={await listarPrioridades()} opcoes={opcoes} />
     </>
   );
 }

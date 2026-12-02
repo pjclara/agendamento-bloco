@@ -59,9 +59,11 @@ export async function sair() {
 export async function criarProposta(_: Resultado, f: FormData): Promise<Resultado> {
   const blocoId = inteiro(f, 'bloco_id');
 
+  let propostaId = 0;
+
   const r = await correr(
-    (uid) =>
-      dom.criarProposta(uid, {
+    async (uid) => {
+      propostaId = await dom.criarProposta(uid, {
         nome: texto(f, 'nome'),
         numeroProcesso: texto(f, 'numero_processo'),
         blocoId,
@@ -71,15 +73,17 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
         regime: texto(f, 'regime') === 'internado' ? 'internado' : 'ambulatorio',
         prioridadeId: inteiro(f, 'prioridade_id'),
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
-      }),
-    ['/lista'],
+      });
+    },
+    ['/lista', '/mapa'],
   );
 
   if (r?.erro) {
     return r;
   }
 
-  redirect(`/lista?bloco=${blocoId}`);
+  // Vindo das sessões: volta lá, com o doente já escolhido para marcar.
+  redirect(f.get('agendar') ? `/mapa?bloco=${blocoId}&proposta=${propostaId}` : `/lista?bloco=${blocoId}`);
 }
 
 /* ---------- Marcações ---------- */

@@ -94,7 +94,8 @@ export default function ListaSessoes({
         <div role="tablist" aria-label="Dias com sessões" className="flex gap-1 overflow-x-auto border-b border-gray-200">
           {dias.map((dia) => {
             const ativo = dia === diaAtivo;
-            const n = sessoes.filter((s) => s.data === dia).length;
+            const contagens = sessoes.filter((s) => s.data === dia).map((s) => s.agendamentos.length);
+            const total = contagens.reduce((t, n) => t + n, 0);
 
             return (
               <button
@@ -109,7 +110,12 @@ export default function ListaSessoes({
               >
                 {rotuloDia(dia, { weekday: 'short', day: 'numeric', month: 'short' })}
                 {dia === hoje && <span className="ml-1 rounded bg-indigo-100 px-1 text-xs text-indigo-700">hoje</span>}
-                {n > 1 && <span className="ml-1 text-xs text-gray-400">({n})</span>}
+                <span
+                  title={`${total} ${total === 1 ? 'doente agendado' : 'doentes agendados'}${contagens.length > 1 ? ` (${contagens.join(' + ')} por sessão)` : ''}`}
+                  className={'ml-1.5 rounded-full px-1.5 text-xs font-medium ' + (total > 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-400')}
+                >
+                  {contagens.join(' + ')}
+                </span>
               </button>
             );
           })}

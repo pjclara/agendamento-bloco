@@ -36,7 +36,7 @@ export type NovaProposta = {
 const limpar = (v: string[]) => [...new Set(v.map((x) => x.replaceAll(';', ',').trim()).filter(Boolean))];
 
 /** Registo na consulta: cria (ou reaproveita) o doente e inscreve em lista. */
-export async function criarProposta(userId: number, d: NovaProposta): Promise<void> {
+export async function criarProposta(userId: number, d: NovaProposta): Promise<number> {
   await exige(userId, d.blocoId, ['cirurgiao', 'coordenacao']);
 
   const origem = d.origem.replaceAll(';', ',').trim();
@@ -52,7 +52,7 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
     throw new ErroNegocio('Indique pelo menos uma patologia e uma intervenção.');
   }
 
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     await tx
       .insert(opcoesClinicas)
       .values([
@@ -84,6 +84,8 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
       .returning({ id: propostas.id });
 
     await evento(tx, p.id, null, 'em_lista', userId, 'Proposta registada na consulta');
+
+    return p.id;
   });
 }
 
