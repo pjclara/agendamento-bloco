@@ -5,7 +5,6 @@ import RemoverDaLista from '@/components/RemoverDaLista';
 import { podeDecidir, podeMarcar } from '@/lib/acesso';
 import { listaEspera, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
-import { ORIGENS } from '@/lib/dominio';
 
 const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
 
@@ -81,7 +80,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
                     )}
                     {retira(p.cirurgiaoId) && (
                       <>
-                        <EditarProposta p={p} origens={ORIGENS} prioridades={prioridades} opcoes={opcoes} />
+                        <EditarProposta p={p} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />
                         <RemoverDaLista propostaId={p.id} doente={p.doente} />
                       </>
                     )}

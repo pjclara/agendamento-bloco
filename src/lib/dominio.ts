@@ -14,8 +14,6 @@ import { exige } from './acesso';
 import { descreve, equipaIds, procurarModelos, procurarSessoes } from './conflitos';
 import { ErroNegocio, diaSemanaIso, hoje, minutosEntre, somarDias } from './util';
 
-export const ORIGENS = ['SIGIC', 'MEDIS', 'Consulta externa', 'Urgência', 'Outra'];
-
 async function evento(tx: Tx, propostaId: number, de: string | null, para: string, userId: number, nota?: string) {
   await tx.insert(propostaEventos).values({ propostaId, estadoDe: de, estadoPara: para, userId, nota });
 }
@@ -41,8 +39,10 @@ const limpar = (v: string[]) => [...new Set(v.map((x) => x.replaceAll(';', ',').
 export async function criarProposta(userId: number, d: NovaProposta): Promise<void> {
   await exige(userId, d.blocoId, ['cirurgiao', 'coordenacao']);
 
-  if (!ORIGENS.includes(d.origem)) {
-    throw new ErroNegocio('Origem inválida.');
+  const origem = d.origem.replaceAll(';', ',').trim();
+
+  if (!origem) {
+    throw new ErroNegocio('Indique a origem.');
   }
 
   const patologias = limpar(d.patologias);
@@ -55,7 +55,11 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
   await db.transaction(async (tx) => {
     await tx
       .insert(opcoesClinicas)
-      .values([...patologias.map((nome) => ({ tipo: 'patologia', nome })), ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))])
+      .values([
+        { tipo: 'origem', nome: origem },
+        ...patologias.map((nome) => ({ tipo: 'patologia', nome })),
+        ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome })),
+      ])
       .onConflictDoNothing();
 
     await tx.insert(doentes).values({ nome: d.nome, numeroProcesso: d.numeroProcesso }).onConflictDoNothing();
@@ -69,7 +73,7 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<vo
         blocoId: d.blocoId,
         dataConsulta: hoje(),
         dataInscricao: hoje(),
-        origem: d.origem,
+        origem,
         patologia: patologias.join('; '),
         intervencao: intervencoes.join('; '),
         regime: d.regime,
@@ -323,8 +327,10 @@ export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'inter
 export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
   const atual = await exigeGestaoDaProposta(userId, propostaId);
 
-  if (!ORIGENS.includes(d.origem)) {
-    throw new ErroNegocio('Origem inválida.');
+  const origem = d.origem.replaceAll(';', ',').trim();
+
+  if (!origem) {
+    throw new ErroNegocio('Indique a origem.');
   }
 
   const patologias = limpar(d.patologias);
@@ -338,7 +344,7 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
     const r = await tx
       .update(propostas)
       .set({
-        origem: d.origem,
+        origem,
         patologia: patologias.join('; '),
         intervencao: intervencoes.join('; '),
         regime: d.regime,
@@ -354,7 +360,11 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
 
     await tx
       .insert(opcoesClinicas)
-      .values([...patologias.map((nome) => ({ tipo: 'patologia', nome })), ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))])
+      .values([
+        { tipo: 'origem', nome: origem },
+        ...patologias.map((nome) => ({ tipo: 'patologia', nome })),
+        ...intervencoes.map((nome) => ({ tipo: 'intervencao', nome })),
+      ])
       .onConflictDoNothing();
 
     await evento(tx, propostaId, atual.estado, atual.estado, userId, 'Proposta editada');

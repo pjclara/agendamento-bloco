@@ -1,5 +1,5 @@
 import { db } from './index';
-import { blocos, prioridades } from './schema';
+import { blocos, opcoesClinicas, prioridades } from './schema';
 
 async function main() {
   // Só cria os blocos se ainda não houver nenhum (a tabela não tem chave única no nome).
@@ -18,6 +18,11 @@ async function main() {
       { codigo: 'prioritario', nome: 'Prioritário', ordem: 2 },
       { codigo: 'normal', nome: 'Normal', ordem: 3 },
     ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(opcoesClinicas)
+    .values(['SIGIC', 'MEDIS', 'Consulta externa', 'Urgência', 'Outra'].map((nome) => ({ tipo: 'origem', nome })))
     .onConflictDoNothing();
 
   console.log('Seed concluído.');

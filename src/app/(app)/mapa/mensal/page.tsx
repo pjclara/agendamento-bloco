@@ -76,7 +76,7 @@ export default async function MapaMensal({ searchParams }: { searchParams: Promi
             return (
               <div key={data} className={'border-r border-b border-gray-200 min-h-24 p-1 space-y-1 ' + (doMes ? '' : 'bg-gray-50/60')}>
                 <Link
-                  href={`/mapa?bloco=${bloco.id}&semana=${data}`}
+                  href={`/mapa?bloco=${bloco.id}&de=${data}&ate=${data}`}
                   className={
                     'inline-block px-1 rounded hover:underline ' +
                     (data === hojeStr ? 'bg-indigo-600 text-white' : doMes ? 'text-gray-700' : 'text-gray-400')
@@ -88,7 +88,7 @@ export default async function MapaMensal({ searchParams }: { searchParams: Promi
                 {doDia.map((s) => (
                   <Link
                     key={s.id}
-                    href={`/mapa?bloco=${bloco.id}&semana=${data}`}
+                    href={`/mapa?bloco=${bloco.id}&de=${data}&ate=${data}`}
                     className={'block rounded border px-1 py-0.5 leading-tight hover:brightness-95 ' + (COR_ESTADO[s.estado] ?? COR_ESTADO.aberta)}
                   >
                     <div className="font-medium tabular-nums">

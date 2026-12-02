@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useId } from 'react';
 import { criarProposta } from '@/app/actions';
 import MultiSelecao from './MultiSelecao';
 
@@ -24,9 +24,10 @@ export default function FormProposta({
   blocoId: number;
   origens: string[];
   prioridades: { id: number; nome: string }[];
-  opcoes: { patologias: string[]; intervencoes: string[] };
+  opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
+  const listaOrigens = useId();
 
   return (
     <form action={acao} className="max-w-2xl grid gap-4 sm:grid-cols-2 rounded border border-gray-200 bg-white p-4">
@@ -39,11 +40,12 @@ export default function FormProposta({
         <input name="numero_processo" required className={campo} />
       </Campo>
       <Campo rotulo="Origem">
-        <select name="origem" required className={campo}>
-          {origens.map((o) => (
-            <option key={o}>{o}</option>
-          ))}
-        </select>
+        <input name="origem" required list={listaOrigens} placeholder="Escolher ou escrever uma nova…" className={campo} />
+          <datalist id={listaOrigens}>
+            {origens.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
       </Campo>
       <Campo rotulo="Prioridade">
         <select name="prioridade_id" required defaultValue={prioridades.at(-1)?.id} className={campo}>

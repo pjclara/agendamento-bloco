@@ -8,7 +8,7 @@ export default async function Opcoes() {
 
   return (
     <>
-      <h1 className="text-xl font-semibold">Patologias e intervenções</h1>
+      <h1 className="text-xl font-semibold">Listas de opções</h1>
       <GestaoOpcoes opcoes={opcoes} />
     </>
   );

@@ -3,15 +3,15 @@ import { db } from '@/db';
 import { opcoesClinicas, propostas } from '@/db/schema';
 import { ErroNegocio } from './util';
 
-export type Tipo = 'patologia' | 'intervencao';
+export type Tipo = 'patologia' | 'intervencao' | 'origem';
 
-const coluna = (t: Tipo) => (t === 'patologia' ? propostas.patologia : propostas.intervencao);
-const campo = (t: Tipo) => (t === 'patologia' ? 'patologia' : 'intervencao');
+const coluna = (t: Tipo) => (t === 'patologia' ? propostas.patologia : t === 'origem' ? propostas.origem : propostas.intervencao);
+const campo = (t: Tipo) => t;
 
 const nomeValido = (n: string) => n.replaceAll(';', ',').trim();
 
 export function validarTipo(t: string): Tipo {
-  if (t !== 'patologia' && t !== 'intervencao') {
+  if (t !== 'patologia' && t !== 'intervencao' && t !== 'origem') {
     throw new ErroNegocio('Tipo inválido.');
   }
 
@@ -59,7 +59,8 @@ export async function renomearOpcao(id: number, nome: string) {
     const usadas = await tx.select({ id: propostas.id, valor: col }).from(propostas).where(ilike(col, `%${o.nome.replace(/[%_\\]/g, '\\$&')}%`));
 
     for (const p of usadas) {
-      const partes = p.valor.split('; ');
+      // Patologia e intervenção guardam vários valores separados por "; "; a origem é um só.
+      const partes = tipo === 'origem' ? [p.valor] : p.valor.split('; ');
 
       if (partes.includes(o.nome)) {
         const novo = [...new Set(partes.map((x) => (x === o.nome ? n : x)))].join('; ');

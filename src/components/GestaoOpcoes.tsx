@@ -58,16 +58,17 @@ function Secao({ titulo, tipo, rotulo, opcoes }: { titulo: string; tipo: string;
           <Linha key={o.id} o={o} />
         ))}
       </ul>
-      <p className="text-xs text-gray-500">Mudar o nome atualiza também as propostas que a usam.</p>
+      <p className="text-xs text-gray-500">Mudar o nome atualiza também as propostas que a usam. Apagar só tira das sugestões.</p>
     </section>
   );
 }
 
 export default function GestaoOpcoes({ opcoes }: { opcoes: Opcao[] }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 lg:grid-cols-3">
       <Secao titulo="Patologias" tipo="patologia" rotulo="patologia" opcoes={opcoes.filter((o) => o.tipo === 'patologia')} />
       <Secao titulo="Intervenções" tipo="intervencao" rotulo="intervenção" opcoes={opcoes.filter((o) => o.tipo === 'intervencao')} />
+      <Secao titulo="Origens" tipo="origem" rotulo="origem" opcoes={opcoes.filter((o) => o.tipo === 'origem')} />
     </div>
   );
 }

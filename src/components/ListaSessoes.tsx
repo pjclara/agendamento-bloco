@@ -22,7 +22,7 @@ const COR_ESTADO: Record<string, string> = {
   confirmado: 'bg-green-100 text-green-800',
 };
 
-export default function MapaSemanal({
+export default function ListaSessoes({
   sessoes,
   emLista,
   perfil,
@@ -39,7 +39,7 @@ export default function MapaSemanal({
   equipa: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
-  opcoes: { patologias: string[]; intervencoes: string[] };
+  opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, iniciar] = useTransition();
@@ -81,7 +81,7 @@ export default function MapaSemanal({
         </div>
       )}
 
-      {sessoes.length === 0 && <p className="text-gray-500">Sem sessões nesta semana.</p>}
+      {sessoes.length === 0 && <p className="text-gray-500">Sem sessões neste período.</p>}
 
       {dias.map((dia) => (
         <section key={dia} className="space-y-2">

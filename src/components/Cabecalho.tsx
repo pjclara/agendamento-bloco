@@ -31,13 +31,13 @@ export default function Cabecalho({ blocos, avisos, nome, admin }: { blocos: Blo
       <div className="max-w-7xl mx-auto px-4 flex flex-wrap items-center justify-between gap-3">
         <nav className="flex gap-1">
           {atual && aba('/lista', 'Lista de espera')}
-          {atual && aba('/mapa', 'Mapa semanal')}
+          {atual && aba('/mapa', 'Sessões')}
           {atual && aba('/mapa/mensal', 'Mapa mensal')}
           {atual && aba('/propostas/nova', 'Nova proposta')}
           {geste && aba('/horarios', 'Horários')}
           {admin && aba('/utilizadores', 'Utilizadores')}
           {admin && aba('/blocos', 'Blocos')}
-          {admin && aba('/opcoes', 'Patologias e intervenções')}
+          {admin && aba('/opcoes', 'Listas de opções')}
         </nav>
 
         <div className="flex items-center gap-3 py-2">

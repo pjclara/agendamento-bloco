@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useRef } from 'react';
+import { useActionState, useId, useRef } from 'react';
 import { editarProposta } from '@/app/actions';
 import MultiSelecao from './MultiSelecao';
 
@@ -26,9 +26,10 @@ export default function EditarProposta({
   p: Dados;
   origens: string[];
   prioridades: { id: number; nome: string }[];
-  opcoes: { patologias: string[]; intervencoes: string[] };
+  opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const listaOrigens = useId();
   const [estado, acao, aEnviar] = useActionState(async (anterior: Awaited<ReturnType<typeof editarProposta>>, f: FormData) => {
     const r = await editarProposta(anterior, f);
 
@@ -52,11 +53,12 @@ export default function EditarProposta({
 
           <label className="block text-sm">
             <span className="block mb-1 text-gray-700">Origem</span>
-            <select name="origem" defaultValue={p.origem} className={campo}>
-              {origens.map((o) => (
-                <option key={o}>{o}</option>
-              ))}
-            </select>
+            <input name="origem" required defaultValue={p.origem} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" className={campo} />
+          <datalist id={listaOrigens}>
+            {origens.map((o) => (
+              <option key={o} value={o} />
+            ))}
+          </datalist>
           </label>
           <label className="block text-sm">
             <span className="block mb-1 text-gray-700">Prioridade</span>

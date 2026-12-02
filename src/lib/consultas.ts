@@ -62,8 +62,8 @@ export async function listaEspera(blocoId: number) {
 
 export type SessaoMapa = Awaited<ReturnType<typeof dadosMapa>>['sessoes'][number];
 
-export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil, userId: number) {
-  const domingo = somarDias(segunda, 6);
+/** Sessões do bloco entre duas datas (inclusive); com `soMarcadas`, só as que têm doentes marcados. */
+export async function dadosMapa(blocoId: number, de: string, ate: string, perfil: Perfil, userId: number, soMarcadas = false) {
   const cir = alias(users, 'cir');
   const aju = alias(users, 'aju');
   const ane = alias(users, 'ane');
@@ -79,7 +79,7 @@ export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil
     .innerJoin(cir, eq(cir.id, sessoes.cirurgiaoId))
     .leftJoin(aju, eq(aju.id, sessoes.ajudanteId))
     .leftJoin(ane, eq(ane.id, sessoes.anestesistaId))
-    .where(and(eq(sessoes.blocoId, blocoId), between(sessoes.data, segunda, domingo)))
+    .where(and(eq(sessoes.blocoId, blocoId), between(sessoes.data, de, ate)))
     .orderBy(asc(sessoes.data), asc(sessoes.inicio));
 
   const ids = linhas.map((l) => l.s.id);
@@ -114,7 +114,9 @@ export async function dadosMapa(blocoId: number, segunda: string, perfil: Perfil
   const gere = perfil === 'coordenacao' || perfil === 'admin';
 
   const sessoesMapa = await Promise.all(
-    linhas.map(async ({ s, cirurgiao, ajudante, anestesista }) => {
+    linhas
+      .filter(({ s }) => !soMarcadas || marcacoes.some((m) => m.sessaoId === s.id))
+      .map(async ({ s, cirurgiao, ajudante, anestesista }) => {
       const dela = marcacoes.filter((m) => m.sessaoId === s.id);
       const conflitos =
         s.estado === 'aberta'
@@ -269,5 +271,6 @@ export async function opcoesDoCatalogo() {
   return {
     patologias: linhas.filter((l) => l.tipo === 'patologia').map((l) => l.nome),
     intervencoes: linhas.filter((l) => l.tipo === 'intervencao').map((l) => l.nome),
+    origens: linhas.filter((l) => l.tipo === 'origem').map((l) => l.nome),
   };
 }
