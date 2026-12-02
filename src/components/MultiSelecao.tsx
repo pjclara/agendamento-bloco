@@ -58,6 +58,7 @@ export default function MultiSelecao({ nome, rotulo, opcoes, inicial = [] }: { n
             }
           }}
           list={lista}
+          aria-label={rotulo}
           placeholder="Escolher da lista ou escrever uma nova…"
           required={escolhidas.length === 0}
         />

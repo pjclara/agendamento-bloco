@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarHeart, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { CalendarHeart, ChevronsLeft, ChevronsRight, Search } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { GRUPOS } from './navegacao';
@@ -14,6 +14,7 @@ export default function Sidebar({
   colapsada,
   aoAlternar,
   aoNavegar,
+  blocoId,
 }: {
   caminho: string;
   consulta: string;
@@ -23,6 +24,8 @@ export default function Sidebar({
   colapsada: boolean;
   aoAlternar?: () => void;
   aoNavegar?: () => void;
+  /** no menu de telemóvel mostra a pesquisa global (o cabeçalho esconde-a) */
+  blocoId?: number;
 }) {
   return (
     <div className="flex h-full flex-col bg-card">
@@ -32,6 +35,20 @@ export default function Sidebar({
         </span>
         {!colapsada && <span className="truncate font-semibold tracking-tight">Agendamento dos blocos</span>}
       </div>
+
+      {aoNavegar && blocoId && (
+        <form action="/lista" role="search" className="relative border-b p-3">
+          <input type="hidden" name="bloco" value={blocoId} />
+          <Search className="pointer-events-none absolute left-5 top-5.5 size-4 text-muted-foreground" />
+          <input
+            name="q"
+            type="search"
+            aria-label="Pesquisa global"
+            placeholder="Pesquisar doente, processo…"
+            className="h-9 w-full rounded-md border border-input bg-card pl-8 pr-3 text-sm"
+          />
+        </form>
+      )}
 
       <nav aria-label="Navegação principal" className="flex-1 space-y-5 overflow-y-auto p-3">
         {GRUPOS.map((g) => {
@@ -54,6 +71,7 @@ export default function Sidebar({
                     href={`${i.href}${i.semBloco ? '' : consulta}`}
                     onClick={aoNavegar}
                     title={colapsada ? i.rotulo : undefined}
+                    aria-label={colapsada ? i.rotulo : undefined}
                     aria-current={ativo ? 'page' : undefined}
                     className={cn(
                       'flex items-center gap-3 rounded-md px-2.5 py-2 text-sm font-medium transition-colors',
