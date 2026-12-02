@@ -34,6 +34,11 @@ export type NovaProposta = {
   notas: string;
   /** data limite do SIGIC (AAAA-MM-DD); ignorada se a origem não for SIGIC */
   dataLimite: string | null;
+  /** cirurgião e ajudante da proposta (a mesma equipa passa para o agendamento) */
+  cirurgiaoId: number;
+  ajudanteId: number | null;
+  /** se indicada, a proposta é logo agendada nesta sessão */
+  sessaoId: number | null;
 };
 
 /** Valores únicos, aparados e sem ";" (separador de múltiplos valores). */
@@ -56,7 +61,13 @@ function limiteSigic(origem: string, data: string | null): string | null {
 
 /** Registo na consulta: cria (ou reaproveita) o doente e inscreve em lista. */
 export async function criarProposta(userId: number, d: NovaProposta): Promise<number> {
-  await exige(userId, d.blocoId, ['cirurgiao', 'coordenacao']);
+  const perfil = await exige(userId, d.blocoId, ['cirurgiao', 'coordenacao']);
+
+  if (perfil === 'cirurgiao' && d.cirurgiaoId !== userId) {
+    throw new ErroNegocio('Só a coordenação regista propostas de outro cirurgião.');
+  }
+
+  await validarEquipaDoente(d.blocoId, { cirurgiaoId: d.cirurgiaoId, ajudanteId: d.ajudanteId });
 
   const origem = d.origem.replaceAll(';', ',').trim();
 
@@ -88,7 +99,8 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
       .insert(propostas)
       .values({
         doenteId: doente.id,
-        cirurgiaoId: userId,
+        cirurgiaoId: d.cirurgiaoId,
+        ajudanteId: d.ajudanteId,
         blocoId: d.blocoId,
         dataConsulta: hoje(),
         dataInscricao: hoje(),
@@ -105,6 +117,39 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
       .returning({ id: propostas.id });
 
     await evento(tx, p.id, null, 'em_lista', userId, 'Proposta registada na consulta');
+
+    // Já se sabe para quando: agenda logo, na mesma operação.
+    if (d.sessaoId) {
+      const sessao = await carregarSessao(d.sessaoId);
+
+      if (sessao.blocoId !== d.blocoId || sessao.estado !== 'aberta' || sessao.data < hoje()) {
+        throw new ErroNegocio('A sessão escolhida já não está disponível.');
+      }
+
+      const duracao = d.duracaoEstimadaMin ?? 60;
+
+      if ((await minutosUsados(tx, sessao.id)) + duracao > minutosEntre(sessao.inicio, sessao.fim)) {
+        throw new ErroNegocio(ERRO_TEMPO);
+      }
+
+      const [{ max }] = await tx
+        .select({ max: sql<number>`coalesce(max(${agendamentos.ordem}), 0)::int` })
+        .from(agendamentos)
+        .where(and(eq(agendamentos.sessaoId, sessao.id), ne(agendamentos.estado, 'cancelado')));
+
+      await tx.insert(agendamentos).values({
+        propostaId: p.id,
+        sessaoId: sessao.id,
+        ordem: max + 1,
+        duracaoMin: duracao,
+        cirurgiaoId: d.cirurgiaoId,
+        ajudanteId: d.ajudanteId,
+        marcadoPor: userId,
+      });
+
+      await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, p.id));
+      await evento(tx, p.id, 'em_lista', 'agendada', userId, 'Agendada ao registar a proposta');
+    }
 
     return p.id;
   });
@@ -445,6 +490,34 @@ export async function desfazerCirurgia(userId: number, agendamentoId: number) {
   });
 }
 
+/**
+ * Reorganiza a ordem do dia: `ids` são as marcações ativas da sessão, pela nova ordem.
+ * Coordenação e secretariado, ou o cirurgião da sessão.
+ */
+export async function reordenarSessao(userId: number, sessaoId: number, ids: number[]) {
+  const sessao = await carregarSessao(sessaoId);
+  const perfil = await exige(userId, sessao.blocoId, ['coordenacao', 'secretariado', 'cirurgiao']);
+
+  if (perfil === 'cirurgiao' && sessao.cirurgiaoId !== userId) {
+    throw new ErroNegocio('Só o cirurgião da sessão, a secretaria ou a coordenação podem reordenar.');
+  }
+
+  await db.transaction(async (tx) => {
+    const ativas = await tx
+      .select({ id: agendamentos.id })
+      .from(agendamentos)
+      .where(and(eq(agendamentos.sessaoId, sessaoId), ne(agendamentos.estado, 'cancelado')));
+
+    if (ativas.length !== ids.length || new Set(ids).size !== ids.length || !ativas.every((a) => ids.includes(a.id))) {
+      throw new ErroNegocio('A lista mudou entretanto. Atualize a página e tente de novo.');
+    }
+
+    for (const [i, id] of ids.entries()) {
+      await tx.update(agendamentos).set({ ordem: i + 1 }).where(eq(agendamentos.id, id));
+    }
+  });
+}
+
 /** Reverte uma confirmação: a marcação volta a "marcado". */
 export async function desconfirmar(userId: number, agendamentoId: number) {
   const a = await carregarAgendamento(agendamentoId);
@@ -536,11 +609,12 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
   });
 }
 
-export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite'>;
+export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite' | 'cirurgiaoId' | 'ajudanteId'>;
 
 /** Edita uma proposta em lista de espera ou já agendada. */
 export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
   const atual = await exigeGestaoDaProposta(userId, propostaId);
+  await validarEquipaDoente(atual.blocoId, { cirurgiaoId: d.cirurgiaoId, ajudanteId: d.ajudanteId });
 
   const origem = d.origem.replaceAll(';', ',').trim();
 
@@ -567,6 +641,8 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
         duracaoEstimadaMin: d.duracaoEstimadaMin,
         notas: d.notas.trim() || null,
         dataLimite: limiteSigic(origem, d.dataLimite),
+        cirurgiaoId: d.cirurgiaoId,
+        ajudanteId: d.ajudanteId,
       })
       .where(and(eq(propostas.id, propostaId), inArray(propostas.estado, ['em_lista', 'agendada'])))
       .returning({ id: propostas.id });

@@ -11,10 +11,15 @@ import { Textarea } from '@/components/ui/textarea';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
+export type SessaoAberta = { id: number; data: string; inicio: string; fim: string; cirurgiao: string; livreMin: number };
+
 export default function FormProposta({
   blocoId,
   agendar = false,
   onCriada,
+  equipa,
+  meuId,
+  sessoes,
   origens,
   prioridades,
   opcoes,
@@ -23,6 +28,11 @@ export default function FormProposta({
   agendar?: boolean;
   /** se definido, o formulário está numa janela e não muda de página ao registar */
   onCriada?: (propostaId: number) => void;
+  equipa: { id: number; nome: string }[];
+  /** utilizador com sessão iniciada: cirurgião por omissão */
+  meuId: number;
+  /** sessões abertas, para agendar logo */
+  sessoes: SessaoAberta[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
@@ -84,6 +94,37 @@ export default function FormProposta({
       </Field>
       <Field rotulo="Duração estimada (min)">
         <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} />
+      </Field>
+
+      <Field rotulo="Cirurgião">
+        <Select name="cirurgiao_id" required defaultValue={equipa.some((p) => p.id === meuId) ? meuId : equipa[0]?.id} className="w-full">
+          {equipa.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nome}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field rotulo="Ajudante">
+        <Select name="ajudante_id" defaultValue="" className="w-full">
+          <option value="">—</option>
+          {equipa.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nome}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Field rotulo="Agendar logo (opcional)" dica="Já se sabe para quando? Escolha a sessão e o doente fica marcado com esta equipa, sem passar pelas Sessões." className="sm:col-span-2">
+        <Select name="sessao_id" defaultValue="" className="w-full">
+          <option value="">Só registar na lista de espera</option>
+          {sessoes.map((s) => (
+            <option key={s.id} value={s.id}>
+              {new Date(s.data + 'T12:00:00').toLocaleDateString('pt-PT', { weekday: 'short', day: '2-digit', month: '2-digit' })} · {s.inicio}–{s.fim} · {s.cirurgiao} · {s.livreMin} min livres
+            </option>
+          ))}
+        </Select>
       </Field>
 
       {origem.trim().toLowerCase() === 'sigic' && (

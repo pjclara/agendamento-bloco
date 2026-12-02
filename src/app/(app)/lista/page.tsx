@@ -5,7 +5,7 @@ import NovaPropostaModal from '@/components/NovaPropostaModal';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { podeDecidir, podeMarcar } from '@/lib/acesso';
-import { listaEspera, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
+import { equipaDoBloco, listaEspera, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
 export default async function ListaEspera({ searchParams }: { searchParams: Promise<{ bloco?: string; q?: string }> }) {
@@ -20,7 +20,13 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
     return null;
   }
 
-  const [completa, prioridades, opcoes] = await Promise.all([listaEspera(bloco.id), listarPrioridades(), opcoesDoCatalogo()]);
+  const [completa, prioridades, opcoes, equipa, sessoesAbertas] = await Promise.all([
+    listaEspera(bloco.id),
+    listarPrioridades(),
+    opcoesDoCatalogo(),
+    equipaDoBloco(bloco.id),
+    sessoesAbertasDoBloco(bloco.id),
+  ]);
   const q = (sp.q ?? '').trim();
   const pesquisa = q.toLowerCase();
   const lista = pesquisa
@@ -38,7 +44,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader titulo="Lista de espera" descricao={`${bloco.nome} · doentes propostos para cirurgia, por prioridade e antiguidade.`}>
-        {podeMarcar(bloco.perfil) && <NovaPropostaModal blocoId={bloco.id} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />}
+        {podeMarcar(bloco.perfil) && <NovaPropostaModal blocoId={bloco.id} equipa={equipa} meuId={user.id} sessoes={sessoesAbertas} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />}
       </PageHeader>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -54,6 +60,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
         pesquisa={q}
         blocoId={bloco.id}
         agendar={podeMarcar(bloco.perfil)}
+        equipa={equipa}
         origens={opcoes.origens}
         prioridades={prioridades}
         opcoes={opcoes}

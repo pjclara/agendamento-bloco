@@ -75,6 +75,9 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
         notas: texto(f, 'notas'),
         dataLimite: texto(f, 'data_limite') || null,
+        cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+        ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+        sessaoId: inteiroOuNulo(f, 'sessao_id'),
       });
     },
     ['/lista', '/mapa'],
@@ -86,7 +89,7 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
 
   // Em janela (modal) fica na mesma página; o cliente escolhe o doente e fecha a janela.
   if (f.get('modal')) {
-    return { info: 'Proposta registada.', id: propostaId };
+    return { info: f.get('sessao_id') ? 'Proposta registada e já agendada.' : 'Proposta registada.', id: propostaId };
   }
 
   // Vindo das sessões: volta lá, com o doente já escolhido para marcar.
@@ -126,6 +129,10 @@ async function desfazerCirurgia_(agendamentoId: number) {
   return correr((uid) => dom.desfazerCirurgia(uid, agendamentoId), ['/mapa', '/lista', '/operados']);
 }
 
+async function reordenarSessao_(sessaoId: number, ids: number[]) {
+  return correr((uid) => dom.reordenarSessao(uid, sessaoId, ids), ['/mapa']);
+}
+
 async function reporMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.reporMarcacao(uid, agendamentoId));
 }
@@ -162,6 +169,8 @@ async function editarProposta_(_: Resultado, f: FormData): Promise<Resultado> {
         duracaoEstimadaMin: inteiroOuNulo(f, 'duracao_estimada_min'),
         notas: texto(f, 'notas'),
         dataLimite: texto(f, 'data_limite') || null,
+        cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+        ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
       }),
     ['/lista', '/mapa'],
   );
@@ -458,4 +467,8 @@ export async function registarCirurgia(...a: Parameters<typeof registarCirurgia_
 
 export async function desfazerCirurgia(...a: Parameters<typeof desfazerCirurgia_>) {
   return sucesso(await desfazerCirurgia_(...a), 'Registo da cirurgia desfeito.');
+}
+
+export async function reordenarSessao(...a: Parameters<typeof reordenarSessao_>) {
+  return sucesso(await reordenarSessao_(...a), 'Ordem do dia atualizada.');
 }

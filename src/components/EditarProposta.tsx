@@ -23,15 +23,19 @@ type Dados = {
   duracaoEstimadaMin: number | null;
   notas: string | null;
   dataLimite: string | null;
+  cirurgiaoId: number;
+  ajudanteId: number | null;
 };
 
 export default function EditarProposta({
   p,
+  equipa,
   origens,
   prioridades,
   opcoes,
 }: {
   p: Dados;
+  equipa: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
@@ -103,6 +107,26 @@ export default function EditarProposta({
             </Field>
             <Field rotulo="Duração estimada (min)">
               <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} />
+            </Field>
+
+            <Field rotulo="Cirurgião">
+              <Select name="cirurgiao_id" required defaultValue={p.cirurgiaoId} className="w-full">
+                {equipa.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field rotulo="Ajudante">
+              <Select name="ajudante_id" defaultValue={p.ajudanteId ?? ''} className="w-full">
+                <option value="">—</option>
+                {equipa.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </Select>
             </Field>
 
             {origem.trim().toLowerCase() === 'sigic' && (

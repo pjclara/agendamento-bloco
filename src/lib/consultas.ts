@@ -32,6 +32,7 @@ export async function listarPrioridades() {
 
 /** Lista de espera de um bloco: por prioridade e depois por data de inscrição. */
 export async function listaEspera(blocoId: number) {
+  const ajup = alias(users, 'ajup');
   const linhas = await db
     .select({
       id: propostas.id,
@@ -45,6 +46,8 @@ export async function listaEspera(blocoId: number) {
       prioridadeId: propostas.prioridadeId,
       cirurgiao: users.nome,
       cirurgiaoId: propostas.cirurgiaoId,
+      ajudante: ajup.nome,
+      ajudanteId: propostas.ajudanteId,
       duracaoEstimadaMin: propostas.duracaoEstimadaMin,
       notas: propostas.notas,
       dataLimite: propostas.dataLimite,
@@ -54,6 +57,7 @@ export async function listaEspera(blocoId: number) {
     .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
     .innerJoin(prioridades, eq(prioridades.id, propostas.prioridadeId))
     .innerJoin(users, eq(users.id, propostas.cirurgiaoId))
+    .leftJoin(ajup, eq(ajup.id, propostas.ajudanteId))
     .where(and(eq(propostas.blocoId, blocoId), eq(propostas.estado, 'em_lista')))
     .orderBy(asc(prioridades.ordem), asc(propostas.dataInscricao), asc(propostas.id));
 
@@ -126,6 +130,7 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           duracaoEstimadaMin: propostas.duracaoEstimadaMin,
           notas: propostas.notas,
           dataLimite: propostas.dataLimite,
+          propAjudanteId: propostas.ajudanteId,
         })
         .from(agendamentos)
         .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
@@ -167,6 +172,8 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
           duracaoEstimadaMin: m.duracaoEstimadaMin,
           notas: m.notas,
           dataLimite: m.dataLimite,
+          cirurgiaoId: m.cirurgiaoProposta,
+          ajudanteId: m.propAjudanteId,
         },
         // equipa deste doente: a própria ou, se não tiver, a da sessão
         motivo: m.motivo,
@@ -221,6 +228,8 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
       processo: p.processo,
       intervencao: p.intervencao,
       duracaoEstimadaMin: p.duracaoEstimadaMin,
+      cirurgiaoId: p.cirurgiaoId,
+      ajudanteId: p.ajudanteId,
     })),
   };
 }
@@ -367,4 +376,36 @@ export async function listaOperados(blocoId: number, de: string, ate: string) {
     ajudante: l.ajudante,
     anestesista: l.anestesista,
   }));
+}
+
+/** Sessões abertas e futuras (próximos 90 dias) com tempo livre: para agendar logo ao registar a proposta. */
+export async function sessoesAbertasDoBloco(blocoId: number) {
+  const cir = alias(users, 'cir');
+  const h = hoje();
+
+  const linhas = await db
+    .select({ s: sessoes, cirurgiao: cir.nome })
+    .from(sessoes)
+    .innerJoin(cir, eq(cir.id, sessoes.cirurgiaoId))
+    .where(and(eq(sessoes.blocoId, blocoId), eq(sessoes.estado, 'aberta'), between(sessoes.data, h, somarDias(h, 90))))
+    .orderBy(asc(sessoes.data), asc(sessoes.inicio));
+
+  const ids = linhas.map((l) => l.s.id);
+  const usados = ids.length
+    ? await db
+        .select({ sessaoId: agendamentos.sessaoId, duracaoMin: agendamentos.duracaoMin })
+        .from(agendamentos)
+        .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+    : [];
+
+  return linhas
+    .map(({ s, cirurgiao }) => ({
+      id: s.id,
+      data: s.data,
+      inicio: hhmm(s.inicio),
+      fim: hhmm(s.fim),
+      cirurgiao,
+      livreMin: minutosEntre(s.inicio, s.fim) - usados.filter((u) => u.sessaoId === s.id).reduce((t, u) => t + u.duracaoMin, 0),
+    }))
+    .filter((s) => s.livreMin > 0);
 }

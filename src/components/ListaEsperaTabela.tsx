@@ -24,6 +24,8 @@ export type LinhaLista = {
   prioridadeId: number;
   cirurgiao: string;
   cirurgiaoId: number;
+  ajudante: string | null;
+  ajudanteId: number | null;
   duracaoEstimadaMin: number | null;
   notas: string | null;
   dataLimite: string | null;
@@ -61,6 +63,7 @@ export default function ListaEsperaTabela({
   pesquisa,
   blocoId,
   agendar,
+  equipa,
   origens,
   prioridades,
   opcoes,
@@ -70,6 +73,7 @@ export default function ListaEsperaTabela({
   pesquisa: string;
   blocoId: number;
   agendar: boolean;
+  equipa: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
@@ -105,7 +109,7 @@ export default function ListaEsperaTabela({
       )}
       {l.gere && (
         <>
-          <EditarProposta p={l} origens={origens} prioridades={prioridades} opcoes={opcoes} />
+          <EditarProposta p={l} equipa={equipa} origens={origens} prioridades={prioridades} opcoes={opcoes} />
           <RemoverDaLista propostaId={l.id} doente={l.doente} />
         </>
       )}
@@ -210,6 +214,7 @@ export default function ListaEsperaTabela({
                         <span className="size-2.5 rounded-full" style={{ backgroundColor: corCirurgiao(l.cirurgiaoId).forte }} />
                         {l.cirurgiao}
                       </span>
+                      {l.ajudante && <div className="mt-0.5 text-xs text-muted-foreground">aj. {l.ajudante}</div>}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       <span className={l.diasEmLista > 90 ? 'font-medium text-destructive' : ''}>{l.diasEmLista} d</span>

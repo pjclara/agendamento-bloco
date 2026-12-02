@@ -61,6 +61,7 @@ export const propostas = pgTable(
     id: serial('id').primaryKey(),
     doenteId: integer('doente_id').notNull().references(() => doentes.id),
     cirurgiaoId: integer('cirurgiao_id').notNull().references(() => users.id),
+    ajudanteId: integer('ajudante_id').references(() => users.id, { onDelete: 'set null' }),
     blocoId: integer('bloco_id').notNull().references(() => blocos.id),
     dataConsulta: date('data_consulta', { mode: 'string' }).notNull(),
     origem: text('origem').notNull(),

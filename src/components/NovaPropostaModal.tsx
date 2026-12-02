@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import FormProposta from './FormProposta';
+import FormProposta, { type SessaoAberta } from './FormProposta';
 
 /** Botão que abre o registo de uma proposta numa janela (modal). */
 export default function NovaPropostaModal({
@@ -13,12 +13,18 @@ export default function NovaPropostaModal({
   prioridades,
   opcoes,
   aoCriar,
+  equipa,
+  meuId,
+  sessoes,
 }: {
   blocoId: number;
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
   aoCriar?: (propostaId: number) => void;
+  equipa: { id: number; nome: string }[];
+  meuId: number;
+  sessoes: SessaoAberta[];
 }) {
   const [aberto, setAberto] = useState(false);
 
@@ -38,6 +44,9 @@ export default function NovaPropostaModal({
         {aberto && (
           <FormProposta
             blocoId={blocoId}
+            equipa={equipa}
+            meuId={meuId}
+            sessoes={sessoes}
             origens={origens}
             prioridades={prioridades}
             opcoes={opcoes}

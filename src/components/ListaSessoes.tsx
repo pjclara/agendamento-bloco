@@ -1,7 +1,7 @@
 'use client';
 
-import { ArrowRightLeft, CalendarX, Users, ClipboardCheck, StickyNote, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
-import { useState, useTransition } from 'react';
+import { ArrowRightLeft, CalendarX, Users, ChevronDown, ChevronUp, GripVertical, ClipboardCheck, StickyNote, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
+import { useEffect, useState, useTransition } from 'react';
 import {
   apagarSessao,
   cancelarMarcacao,
@@ -11,6 +11,7 @@ import {
   estadoSessao,
   marcar,
   moverMarcacao,
+  reordenarSessao,
   reporMarcacao,
   retirarMarcacao,
   type Resultado,
@@ -28,11 +29,12 @@ import type { SessaoMapa } from '@/lib/consultas';
 import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
+import type { SessaoAberta } from './FormProposta';
 import NovaPropostaModal from './NovaPropostaModal';
 import RegistarCirurgia from './RegistarCirurgia';
 import { mostrarResultado } from './Toast';
 
-type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
+type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null; cirurgiaoId: number; ajudanteId: number | null }[];
 
 const ESTADO_SESSAO: Record<string, { rotulo: string; variante: 'success' | 'muted' }> = {
   aberta: { rotulo: 'Aberta', variante: 'success' },
@@ -46,6 +48,7 @@ export default function ListaSessoes({
   perfil,
   blocoId,
   meuId,
+  sessoesAbertas,
   propostaInicial,
   hoje,
   equipa,
@@ -59,6 +62,7 @@ export default function ListaSessoes({
   blocoId: number;
   /** utilizador com sessão iniciada */
   meuId: number;
+  sessoesAbertas: SessaoAberta[];
   propostaInicial: number | null;
   hoje: string;
   equipa: { id: number; nome: string }[];
@@ -73,9 +77,8 @@ export default function ListaSessoes({
   const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
   const [operarDe, setOperarDe] = useState<AlvoEquipa | null>(null);
   // equipa própria do doente a marcar (vazio = a da sessão)
-  // por omissão, o cirurgião de cada doente é o utilizador com sessão iniciada (se for cirurgião do bloco)
-  const porOmissaoCir = perfil === 'cirurgiao' && equipa.some((p) => p.id === meuId) ? String(meuId) : '';
-  const [cirDoente, setCirDoente] = useState(porOmissaoCir);
+  // por omissão, a equipa deste doente é a da proposta (o cirurgião e o ajudante já escolhidos no registo)
+  const [cirDoente, setCirDoente] = useState('');
   const [ajuDoente, setAjuDoente] = useState('');
   const gere = perfil === 'coordenacao' || perfil === 'admin';
   const decide = gere || perfil === 'secretariado';
@@ -86,7 +89,47 @@ export default function ListaSessoes({
       mostrarResultado(await fn());
     });
 
+  // Ordem do dia: reorganizada localmente (arrastar ou setas) e confirmada no servidor.
+  const [ordem, setOrdem] = useState<Record<number, number[]>>({});
+  const [arrasto, setArrasto] = useState<{ sessao: number; id: number } | null>(null);
+  useEffect(() => setOrdem({}), [sessoes]);
+  const podeReordenar = (s: SessaoMapa) => decide || (perfil === 'cirurgiao' && s.cirurgiaoId === meuId);
+
+  const ordenadas = (s: SessaoMapa) => {
+    const o = ordem[s.id];
+
+    return o ? [...s.agendamentos].sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id)) : s.agendamentos;
+  };
+
+  const reordenar = (s: SessaoMapa, ids: number[]) => {
+    setOrdem((x) => ({ ...x, [s.id]: ids }));
+    iniciar(async () => {
+      const r = await reordenarSessao(s.id, ids);
+      mostrarResultado(r);
+
+      if (r?.erro) setOrdem((x) => ({ ...x, [s.id]: s.agendamentos.map((a) => a.id) }));
+    });
+  };
+
+  const mover = (s: SessaoMapa, id: number, para: number) => {
+    const ids = ordenadas(s).map((a) => a.id);
+    const de = ids.indexOf(id);
+
+    if (para < 0 || para >= ids.length || de === para) return;
+
+    ids.splice(para, 0, ...ids.splice(de, 1));
+    reordenar(s, ids);
+  };
+
   const escolhida = emLista.find((p) => p.id === proposta) ?? null;
+  const idEscolhida = escolhida?.id;
+  const equipaEscolhida = escolhida ? { c: String(escolhida.cirurgiaoId), a: escolhida.ajudanteId ? String(escolhida.ajudanteId) : '' } : { c: '', a: '' };
+
+  useEffect(() => {
+    setCirDoente(equipaEscolhida.c);
+    setAjuDoente(equipaEscolhida.a);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idEscolhida]);
   const dias = [...new Set(sessoes.map((s) => s.data))];
 
   // Separador por omissão: o dia de hoje ou, não havendo sessões hoje, o próximo dia com sessões.
@@ -136,7 +179,7 @@ export default function ListaSessoes({
               </Select>
             </>
           )}
-          <NovaPropostaModal blocoId={blocoId} origens={origens} prioridades={prioridades} opcoes={opcoes} aoCriar={(id) => setProposta(id)} />
+          <NovaPropostaModal blocoId={blocoId} equipa={equipa} meuId={meuId} sessoes={sessoesAbertas} origens={origens} prioridades={prioridades} opcoes={opcoes} aoCriar={(id) => setProposta(id)} />
           {escolhida ? (
             <span className="text-sm text-muted-foreground">
               Duração estimada: {escolhida.duracaoEstimadaMin ?? 60} min — escolha o dia e carregue em “Marcar aqui”.
@@ -269,11 +312,6 @@ export default function ListaSessoes({
                                   correr(async () => {
                                     const r = await marcar(s.id, proposta, escolhida?.duracaoEstimadaMin ?? 60, cirDoente ? Number(cirDoente) : null, ajuDoente ? Number(ajuDoente) : null);
 
-                                    if (!r?.erro) {
-                                      setCirDoente(porOmissaoCir);
-                                      setAjuDoente('');
-                                    }
-
                                     return r;
                                   })
                                 }>
@@ -325,15 +363,42 @@ export default function ListaSessoes({
                         <ul className="divide-y">
                           {s.agendamentos.length === 0 && <li className="px-4 py-4 text-sm text-muted-foreground">Sem doentes marcados.</li>}
 
-                          {s.agendamentos.map((a) => (
+                          {ordenadas(s).map((a, indice) => (
                             <li
                               key={a.id}
-                              className="flex flex-wrap items-center justify-between gap-3 border-l-4 px-4 py-3 text-sm"
+                              className={cn('flex flex-wrap items-center justify-between gap-3 border-l-4 px-4 py-3 text-sm', arrasto?.id === a.id && 'opacity-50')}
+                              draggable={podeReordenar(s) && s.agendamentos.length > 1}
+                              onDragStart={(e) => {
+                                e.dataTransfer.effectAllowed = 'move';
+                                setArrasto({ sessao: s.id, id: a.id });
+                              }}
+                              onDragEnd={() => setArrasto(null)}
+                              onDragOver={(e) => arrasto?.sessao === s.id && e.preventDefault()}
+                              onDrop={(e) => {
+                                e.preventDefault();
+
+                                if (arrasto && arrasto.sessao === s.id && arrasto.id !== a.id) mover(s, arrasto.id, indice);
+
+                                setArrasto(null);
+                              }}
                               style={{ borderLeftColor: corCirurgiao(a.corId).forte, backgroundColor: corCirurgiao(a.corId).suave }}
                               title={`Cirurgião: ${a.cirurgiao}`}
                             >
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground">{a.ordem}</span>
+                                {podeReordenar(s) && s.agendamentos.length > 1 ? (
+                                  <span className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
+                                    <GripVertical className="size-4 cursor-grab" aria-hidden />
+                                    <span className="flex flex-col">
+                                      <button type="button" aria-label={`Subir ${a.doente}`} title="Subir" disabled={indice === 0 || aEnviar} onClick={() => mover(s, a.id, indice - 1)} className="rounded hover:bg-muted disabled:opacity-30">
+                                        <ChevronUp className="size-3.5" />
+                                      </button>
+                                      <button type="button" aria-label={`Descer ${a.doente}`} title="Descer" disabled={indice === s.agendamentos.length - 1 || aEnviar} onClick={() => mover(s, a.id, indice + 1)} className="rounded hover:bg-muted disabled:opacity-30">
+                                        <ChevronDown className="size-3.5" />
+                                      </button>
+                                    </span>
+                                  </span>
+                                ) : null}
+                                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-medium tabular-nums text-muted-foreground">{indice + 1}</span>
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium">{a.doente}</span>
@@ -405,7 +470,7 @@ export default function ListaSessoes({
                                     <span className="hidden 2xl:inline">Equipa</span>
                                   </Button>
                                 )}
-                                {a.estado !== 'operado' && a.editavel && <EditarProposta p={a.proposta} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
+                                {a.estado !== 'operado' && a.editavel && <EditarProposta p={a.proposta} equipa={equipa} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
 
                                 {decide && a.estado === 'confirmado' && (
                                   <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer a confirmação" onClick={() => correr(() => desconfirmarMarcacao(a.id))}>

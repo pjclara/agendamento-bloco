@@ -1,12 +1,12 @@
 import FormProposta from '@/components/FormProposta';
 import PermissaoNegada from '@/components/PermissaoNegada';
 import { PageHeader } from '@/components/ui/page-header';
-import { listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
+import { equipaDoBloco, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
 export default async function NovaProposta({ searchParams }: { searchParams: Promise<{ bloco?: string; agendar?: string }> }) {
   const sp = await searchParams;
-  const { bloco } = await contexto(sp.bloco);
+  const { bloco, user } = await contexto(sp.bloco);
 
   if (!bloco) {
     return null;
@@ -16,12 +16,12 @@ export default async function NovaProposta({ searchParams }: { searchParams: Pro
     return <PermissaoNegada descricao="Só cirurgiões e coordenação podem registar propostas." />;
   }
 
-  const [opcoes, prioridades] = await Promise.all([opcoesDoCatalogo(), listarPrioridades()]);
+  const [opcoes, prioridades, equipa, sessoes] = await Promise.all([opcoesDoCatalogo(), listarPrioridades(), equipaDoBloco(bloco.id), sessoesAbertasDoBloco(bloco.id)]);
 
   return (
     <>
       <PageHeader titulo="Nova proposta cirúrgica" descricao={`${bloco.nome} · regista o doente na lista de espera.`} />
-      <FormProposta blocoId={bloco.id} agendar={sp.agendar === '1'} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />
+      <FormProposta blocoId={bloco.id} equipa={equipa} meuId={user.id} sessoes={sessoes} agendar={sp.agendar === '1'} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />
     </>
   );
 }
