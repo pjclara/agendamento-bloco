@@ -14,6 +14,7 @@ import {
 import type { SessaoMapa } from '@/lib/consultas';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
+import NovaPropostaModal from './NovaPropostaModal';
 import { mostrarResultado } from './Toast';
 
 type Lista = { id: number; doente: string; processo: string; intervencao: string; duracaoEstimadaMin: number | null }[];
@@ -27,6 +28,7 @@ export default function ListaSessoes({
   sessoes,
   emLista,
   perfil,
+  blocoId,
   propostaInicial,
   hoje,
   equipa,
@@ -37,6 +39,7 @@ export default function ListaSessoes({
   sessoes: SessaoMapa[];
   emLista: Lista;
   perfil: string;
+  blocoId: number;
   propostaInicial: number | null;
   hoje: string;
   equipa: { id: number; nome: string }[];
@@ -84,6 +87,7 @@ export default function ListaSessoes({
               </option>
             ))}
           </select>
+          <NovaPropostaModal blocoId={blocoId} origens={origens} prioridades={prioridades} opcoes={opcoes} aoCriar={(id) => setProposta(id)} />
           {escolhida && <span className="text-gray-500">Duração estimada: {escolhida.duracaoEstimadaMin ?? 60} min</span>}
         </div>
       )}

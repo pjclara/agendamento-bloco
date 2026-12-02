@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { useActionState, useEffect, useId } from 'react';
 import { criarProposta } from '@/app/actions';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
@@ -18,25 +18,35 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
 
 export default function FormProposta({
   blocoId,
-  agendar,
+  agendar = false,
+  onCriada,
   origens,
   prioridades,
   opcoes,
 }: {
   blocoId: number;
-  agendar: boolean;
+  agendar?: boolean;
+  onCriada?: (propostaId: number) => void;
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [estado, acao, aEnviar] = useActionState(criarProposta, undefined);
   useToastEstado(estado);
+
+  useEffect(() => {
+    if (estado?.id && onCriada) {
+      onCriada(estado.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado]);
   const listaOrigens = useId();
 
   return (
-    <form action={acao} className="max-w-2xl grid gap-4 sm:grid-cols-2 rounded border border-gray-200 bg-white p-4">
+    <form action={acao} className={'grid gap-4 sm:grid-cols-2 bg-white p-4 ' + (onCriada ? '' : 'max-w-2xl rounded border border-gray-200')}>
       <input type="hidden" name="bloco_id" value={blocoId} />
       {agendar && <input type="hidden" name="agendar" value="1" />}
+      {onCriada && <input type="hidden" name="modal" value="1" />}
 
       <Campo rotulo="Nome do doente">
         <input name="nome" required className={campo} />

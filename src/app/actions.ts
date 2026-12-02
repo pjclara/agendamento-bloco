@@ -9,7 +9,7 @@ import * as bl from '@/lib/blocos';
 import * as op from '@/lib/opcoes';
 import * as ut from '@/lib/utilizadores';
 
-export type Resultado = { erro?: string; info?: string } | undefined;
+export type Resultado = { erro?: string; info?: string; id?: number } | undefined;
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const inteiro = (f: FormData, k: string) => Number(f.get(k));
@@ -80,6 +80,11 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
 
   if (r?.erro) {
     return r;
+  }
+
+  // Em janela (modal) fica na mesma página; o cliente escolhe o doente e fecha a janela.
+  if (f.get('modal')) {
+    return { info: 'Proposta registada.', id: propostaId };
   }
 
   // Vindo das sessões: volta lá, com o doente já escolhido para marcar.

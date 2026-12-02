@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import EditarProposta from '@/components/EditarProposta';
+import NovaPropostaModal from '@/components/NovaPropostaModal';
 import RemoverDaLista from '@/components/RemoverDaLista';
 import { podeDecidir, podeMarcar } from '@/lib/acesso';
 import { listaEspera, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
@@ -33,7 +34,10 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
     <>
       <div className="flex items-baseline justify-between">
         <h1 className="text-xl font-semibold">Lista de espera · {bloco.nome}</h1>
-        <span className="text-sm text-gray-500">{lista.length} doentes</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-gray-500">{lista.length} doentes</span>
+          {podeMarcar(bloco.perfil) && <NovaPropostaModal blocoId={bloco.id} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />}
+        </div>
       </div>
 
       {lista.length === 0 ? (

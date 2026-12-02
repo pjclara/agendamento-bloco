@@ -2,7 +2,6 @@ import Link from 'next/link';
 import ListaSessoes from '@/components/ListaSessoes';
 import NovaSessao from '@/components/NovaSessao';
 import { dadosMapa, equipaDoBloco, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
-import { podeMarcar } from '@/lib/acesso';
 import { contexto } from '@/lib/contexto';
 import { diasEntre, hoje, somarDias } from '@/lib/util';
 
@@ -42,17 +41,7 @@ export default async function Sessoes({
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Sessões · {bloco.nome}</h1>
-        {podeMarcar(bloco.perfil) && (
-          <Link
-            href={`/propostas/nova?bloco=${bloco.id}&agendar=1`}
-            className="rounded bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            + Adicionar proposta
-          </Link>
-        )}
-      </div>
+      <h1 className="text-xl font-semibold">Sessões · {bloco.nome}</h1>
 
       <form className="flex flex-wrap items-end gap-3 rounded border border-gray-200 bg-white p-3 text-sm">
         <input type="hidden" name="bloco" value={bloco.id} />
@@ -89,6 +78,7 @@ export default async function Sessoes({
         sessoes={mapa.sessoes}
         emLista={mapa.emLista}
         perfil={bloco.perfil}
+        blocoId={bloco.id}
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
         hoje={hoje()}
         equipa={equipa}
