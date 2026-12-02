@@ -28,6 +28,7 @@ export default function ListaSessoes({
   emLista,
   perfil,
   propostaInicial,
+  hoje,
   equipa,
   origens,
   prioridades,
@@ -37,6 +38,7 @@ export default function ListaSessoes({
   emLista: Lista;
   perfil: string;
   propostaInicial: number | null;
+  hoje: string;
   equipa: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
@@ -57,6 +59,12 @@ export default function ListaSessoes({
   const escolhida = emLista.find((p) => p.id === proposta) ?? null;
 
   const dias = [...new Set(sessoes.map((s) => s.data))];
+
+  // Separador por omissão: o dia de hoje ou, não havendo sessões hoje, o próximo dia com sessões.
+  const porOmissao = dias.find((d) => d >= hoje) ?? dias.at(-1) ?? null;
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const diaAtivo = escolhido && dias.includes(escolhido) ? escolhido : porOmissao;
+  const rotuloDia = (d: string, opcoes: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', opcoes);
 
   return (
     <div className="space-y-4">
@@ -82,11 +90,37 @@ export default function ListaSessoes({
 
       {sessoes.length === 0 && <p className="text-gray-500">Sem sessões neste período.</p>}
 
-      {dias.map((dia) => (
-        <section key={dia} className="space-y-2">
-          <h2 className="text-sm font-semibold text-gray-700">
-            {new Date(dia + 'T12:00:00').toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}
-          </h2>
+      {dias.length > 0 && (
+        <div role="tablist" aria-label="Dias com sessões" className="flex gap-1 overflow-x-auto border-b border-gray-200">
+          {dias.map((dia) => {
+            const ativo = dia === diaAtivo;
+            const n = sessoes.filter((s) => s.data === dia).length;
+
+            return (
+              <button
+                key={dia}
+                role="tab"
+                aria-selected={ativo}
+                onClick={() => setEscolhido(dia)}
+                className={
+                  'shrink-0 px-3 py-2 text-sm border-b-2 -mb-px ' +
+                  (ativo ? 'border-indigo-600 text-indigo-700 font-medium' : 'border-transparent text-gray-600 hover:text-gray-900')
+                }
+              >
+                {rotuloDia(dia, { weekday: 'short', day: 'numeric', month: 'short' })}
+                {dia === hoje && <span className="ml-1 rounded bg-indigo-100 px-1 text-xs text-indigo-700">hoje</span>}
+                {n > 1 && <span className="ml-1 text-xs text-gray-400">({n})</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {dias
+        .filter((dia) => dia === diaAtivo)
+        .map((dia) => (
+        <section key={dia} role="tabpanel" className="space-y-2">
+          <h2 className="text-sm font-semibold text-gray-700">{rotuloDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
 
           {sessoes
             .filter((s) => s.data === dia)
