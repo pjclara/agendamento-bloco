@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { exigeAdmin, exigeUtilizador, iniciarSessao, terminarSessao } from '@/lib/auth';
+import { blocosDoUtilizador } from '@/lib/acesso';
+import { dadosMapa, type SessaoMapa } from '@/lib/consultas';
 import * as dom from '@/lib/dominio';
 import { ErroNegocio } from '@/lib/util';
 import * as bl from '@/lib/blocos';
@@ -471,4 +473,23 @@ export async function desfazerCirurgia(...a: Parameters<typeof desfazerCirurgia_
 
 export async function reordenarSessao(...a: Parameters<typeof reordenarSessao_>) {
   return sucesso(await reordenarSessao_(...a), 'Ordem do dia atualizada.');
+}
+
+/** Sessões de um único dia (separador de um dia passado, carregado quando se clica nele). */
+export async function sessoesDoDia(blocoId: number, data: string): Promise<{ sessoes: SessaoMapa[] } | { erro: string }> {
+  const u = await exigeUtilizador();
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+    return { erro: 'Data inválida.' };
+  }
+
+  const bloco = (await blocosDoUtilizador(u.id)).find((b) => b.id === blocoId);
+
+  if (!bloco) {
+    return { erro: 'Sem acesso a este bloco.' };
+  }
+
+  const { sessoes } = await dadosMapa(blocoId, data, data, bloco.perfil, u.id);
+
+  return { sessoes };
 }

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { dadosMapa, equipaDoBloco, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
+import { dadosMapa, diasPassados, equipaDoBloco, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { diasEntre, hoje, somarDias } from '@/lib/util';
 
@@ -34,12 +34,13 @@ export default async function Sessoes({
 
   const soMarcadas = sp.marcadas === '1';
 
-  const [mapa, equipa, prioridades, opcoes, sessoesAbertas] = await Promise.all([
+  const [mapa, equipa, prioridades, opcoes, sessoesAbertas, passados] = await Promise.all([
     dadosMapa(bloco.id, de, ate, bloco.perfil, user.id, soMarcadas),
     equipaDoBloco(bloco.id),
     listarPrioridades(),
     opcoesDoCatalogo(),
     sessoesAbertasDoBloco(bloco.id),
+    diasPassados(bloco.id),
   ]);
 
   const gere = bloco.perfil === 'coordenacao' || bloco.perfil === 'admin';
@@ -92,6 +93,7 @@ export default async function Sessoes({
         blocoId={bloco.id}
         meuId={user.id}
         sessoesAbertas={sessoesAbertas}
+        diasPassados={passados}
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
         hoje={hoje()}
         equipa={equipa}

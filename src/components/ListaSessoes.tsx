@@ -1,7 +1,7 @@
 'use client';
 
-import { ArrowRightLeft, CalendarX, Users, ChevronDown, ChevronUp, GripVertical, ClipboardCheck, StickyNote, Check, Clock, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
-import { useEffect, useState, useTransition } from 'react';
+import { ArrowRightLeft, CalendarX, Users, ChevronDown, ChevronUp, GripVertical, ClipboardCheck, StickyNote, Check, Clock, LoaderCircle, MoreHorizontal, Pencil, Stethoscope, Syringe, Undo2, TriangleAlert, UserRound, UserRoundCheck, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   apagarSessao,
   cancelarMarcacao,
@@ -13,6 +13,7 @@ import {
   moverMarcacao,
   reordenarSessao,
   reporMarcacao,
+  sessoesDoDia,
   retirarMarcacao,
   type Resultado,
 } from '@/app/actions';
@@ -25,7 +26,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
 import { corCirurgiao } from '@/lib/cor';
-import type { SessaoMapa } from '@/lib/consultas';
+import type { DiaPassado, SessaoMapa } from '@/lib/consultas';
 import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
 import EditarProposta from './EditarProposta';
 import EditarSessao from './EditarSessao';
@@ -43,7 +44,8 @@ const ESTADO_SESSAO: Record<string, { rotulo: string; variante: 'success' | 'mut
 };
 
 export default function ListaSessoes({
-  sessoes,
+  sessoes: sessoesBase,
+  diasPassados,
   emLista,
   perfil,
   blocoId,
@@ -57,6 +59,8 @@ export default function ListaSessoes({
   opcoes,
 }: {
   sessoes: SessaoMapa[];
+  /** dias já passados com sessões: separadores carregados quando se clica */
+  diasPassados: DiaPassado[];
   emLista: Lista;
   perfil: string;
   blocoId: number;
@@ -71,6 +75,10 @@ export default function ListaSessoes({
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [aEnviar, iniciar] = useTransition();
+  // Dias passados carregados sob pedido (um a um).
+  const [carregados, setCarregados] = useState<Record<string, SessaoMapa[]>>({});
+  const [aCarregar, setACarregar] = useState<string | null>(null);
+  const sessoes = useMemo(() => [...sessoesBase, ...Object.values(carregados).flat()].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), [sessoesBase, carregados]);
   const [proposta, setProposta] = useState<number | null>(propostaInicial);
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
@@ -130,12 +138,49 @@ export default function ListaSessoes({
     setAjuDoente(equipaEscolhida.a);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idEscolhida]);
-  const dias = [...new Set(sessoes.map((s) => s.data))];
+  const diasBase = [...new Set(sessoesBase.map((s) => s.data))];
+  const passadosPorCarregar = diasPassados.filter((d) => !diasBase.includes(d.data));
+  // Separadores: os dias passados (carregados ao clicar) e os dias já carregados.
+  const dias = [...new Set([...passadosPorCarregar.map((d) => d.data), ...diasBase])].sort();
+  const resumo = (dia: string) => passadosPorCarregar.find((d) => d.data === dia);
 
   // Separador por omissão: o dia de hoje ou, não havendo sessões hoje, o próximo dia com sessões.
-  const porOmissao = dias.find((d) => d >= hoje) ?? dias.at(-1) ?? null;
+  const porOmissao = diasBase.find((d) => d >= hoje) ?? diasBase.at(-1) ?? dias.at(-1) ?? null;
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const diaAtivo = escolhido && dias.includes(escolhido) ? escolhido : porOmissao;
+  const carregarDia = async (dia: string) => {
+    setACarregar(dia);
+    const r = await sessoesDoDia(blocoId, dia);
+    setACarregar(null);
+
+    if ('erro' in r) {
+      mostrarResultado({ erro: r.erro });
+    } else {
+      setCarregados((c) => ({ ...c, [dia]: r.sessoes }));
+    }
+  };
+
+  const escolherDia = (dia: string) => {
+    setEscolhido(dia);
+
+    if (resumo(dia) && !carregados[dia]) {
+      void carregarDia(dia);
+    }
+  };
+
+  // Depois de uma alteração a página recarrega: refresca os dias passados que estavam abertos.
+  const diasCarregados = Object.keys(carregados).join(',');
+  useEffect(() => {
+    diasCarregados.split(',').filter(Boolean).forEach((d) => void carregarDia(d));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessoesBase]);
+
+  // Mantém o separador ativo à vista.
+  const barra = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    barra.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [diaAtivo]);
+
   const rotuloDia = (d: string, o: Intl.DateTimeFormatOptions) => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', o);
 
   return (
@@ -190,14 +235,16 @@ export default function ListaSessoes({
         </Card>
       )}
 
-      {sessoes.length === 0 ? (
+      {sessoes.length === 0 && passadosPorCarregar.length === 0 ? (
         <EmptyState icon={CalendarX} titulo="Sem sessões neste período" descricao="Altere o intervalo no filtro, gere sessões a partir dos horários ou crie uma sessão avulsa." />
       ) : (
         <>
-          <div role="tablist" aria-label="Dias com sessões" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+          <div ref={barra} role="tablist" aria-label="Dias com sessões" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b">
             {dias.map((dia) => {
               const ativo = dia === diaAtivo;
-              const contagens = sessoes.filter((s) => s.data === dia).map((s) => s.agendamentos.length);
+              const porCarregar = resumo(dia);
+              const passado = dia < hoje;
+              const contagens = porCarregar && !carregados[dia] ? [porCarregar.doentes] : sessoes.filter((s) => s.data === dia).map((s) => s.agendamentos.length);
               const total = contagens.reduce((t, n) => t + n, 0);
 
               return (
@@ -205,13 +252,15 @@ export default function ListaSessoes({
                   key={dia}
                   role="tab"
                   aria-selected={ativo}
-                  onClick={() => setEscolhido(dia)}
+                  onClick={() => escolherDia(dia)}
                   className={cn(
                     '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors',
                     ativo ? 'border-primary font-medium text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+                    passado && !ativo && 'opacity-70',
                   )}
                 >
                   {rotuloDia(dia, { weekday: 'short', day: 'numeric', month: 'short' })}
+                  {aCarregar === dia && <LoaderCircle className="size-3.5 animate-spin" />}
                   {dia === hoje && <Badge>hoje</Badge>}
                   <Badge
                     variant={total > 0 ? 'default' : 'muted'}
@@ -224,8 +273,15 @@ export default function ListaSessoes({
             })}
           </div>
 
+          {diaAtivo && resumo(diaAtivo) && !carregados[diaAtivo] && (
+            <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground" role="status">
+              <LoaderCircle className="size-4 animate-spin" />
+              A carregar as sessões de {rotuloDia(diaAtivo, { day: 'numeric', month: 'long' })}…
+            </div>
+          )}
+
           {dias
-            .filter((dia) => dia === diaAtivo)
+            .filter((dia) => dia === diaAtivo && !(resumo(dia) && !carregados[dia]))
             .map((dia) => (
               <section key={dia} role="tabpanel" className="animar-fade space-y-3">
                 <h2 className="text-sm font-medium text-muted-foreground first-letter:uppercase">{rotuloDia(dia, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>

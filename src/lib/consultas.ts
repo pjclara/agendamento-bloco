@@ -409,3 +409,35 @@ export async function sessoesAbertasDoBloco(blocoId: number) {
     }))
     .filter((s) => s.livreMin > 0);
 }
+
+export type DiaPassado = { data: string; sessoes: number; doentes: number };
+
+/** Dias já passados (últimos 120) com sessões, sem os detalhes: servem de separadores carregados sob pedido. */
+export async function diasPassados(blocoId: number): Promise<DiaPassado[]> {
+  const h = hoje();
+
+  const linhas = await db
+    .select({ id: sessoes.id, data: sessoes.data })
+    .from(sessoes)
+    .where(and(eq(sessoes.blocoId, blocoId), between(sessoes.data, somarDias(h, -120), somarDias(h, -1))))
+    .orderBy(desc(sessoes.data));
+
+  const ids = linhas.map((l) => l.id);
+  const marcacoes = ids.length
+    ? await db
+        .select({ sessaoId: agendamentos.sessaoId })
+        .from(agendamentos)
+        .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+    : [];
+
+  const dias = new Map<string, DiaPassado>();
+
+  for (const l of linhas) {
+    const d = dias.get(l.data) ?? { data: l.data, sessoes: 0, doentes: 0 };
+    d.sessoes += 1;
+    d.doentes += marcacoes.filter((m) => m.sessaoId === l.id).length;
+    dias.set(l.data, d);
+  }
+
+  return [...dias.values()];
+}
