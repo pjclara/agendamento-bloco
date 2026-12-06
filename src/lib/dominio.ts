@@ -12,8 +12,9 @@ import {
   sessoes,
 } from '@/db/schema';
 import { exige } from './acesso';
+import { registarAlteracao, registarMarcacao } from './registo';
 import { descreve, equipaIds, procurarModelos, procurarSessoes } from './conflitos';
-import { ErroNegocio, diaSemanaIso, hoje, minutosEntre, somarDias } from './util';
+import { ErroNegocio, diaSemanaIso, hhmm, hoje, minutosEntre, somarDias } from './util';
 
 async function evento(tx: Tx, propostaId: number, de: string | null, para: string, userId: number, nota?: string) {
   await tx.insert(propostaEventos).values({ propostaId, estadoDe: de, estadoPara: para, userId, nota });
@@ -82,7 +83,9 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
     throw new ErroNegocio('Indique pelo menos uma patologia e uma intervenção.');
   }
 
-  return db.transaction(async (tx) => {
+  let agendamentoNovo: number | null = null;
+
+  const novaId = await db.transaction(async (tx) => {
     await tx
       .insert(opcoesClinicas)
       .values([
@@ -137,15 +140,19 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
         .from(agendamentos)
         .where(and(eq(agendamentos.sessaoId, sessao.id), ne(agendamentos.estado, 'cancelado')));
 
-      await tx.insert(agendamentos).values({
-        propostaId: p.id,
-        sessaoId: sessao.id,
-        ordem: max + 1,
-        duracaoMin: duracao,
-        cirurgiaoId: d.cirurgiaoId,
-        ajudanteId: d.ajudanteId,
-        marcadoPor: userId,
-      });
+      const [novo] = await tx
+        .insert(agendamentos)
+        .values({
+          propostaId: p.id,
+          sessaoId: sessao.id,
+          ordem: max + 1,
+          duracaoMin: duracao,
+          cirurgiaoId: d.cirurgiaoId,
+          ajudanteId: d.ajudanteId,
+          marcadoPor: userId,
+        })
+        .returning({ id: agendamentos.id });
+      agendamentoNovo = novo.id;
 
       await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, p.id));
       await evento(tx, p.id, 'em_lista', 'agendada', userId, 'Agendada ao registar a proposta');
@@ -153,6 +160,12 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
 
     return p.id;
   });
+
+  if (agendamentoNovo) {
+    await registarMarcacao(userId, agendamentoNovo, 'marcar', 'Doente marcado ao registar a proposta');
+  }
+
+  return novaId;
 }
 
 /* ---------- Marcações ---------- */
@@ -229,7 +242,7 @@ export async function marcar(userId: number, sessaoId: number, propostaId: numbe
     throw new ErroNegocio('A proposta não está em lista neste bloco.');
   }
 
-  await db.transaction(async (tx) => {
+  const novoId = await db.transaction(async (tx) => {
     const usado = await minutosUsados(tx, sessao.id);
 
     if (sessao.estado !== 'aberta' || usado + duracaoMin > minutosEntre(sessao.inicio, sessao.fim)) {
@@ -241,19 +254,26 @@ export async function marcar(userId: number, sessaoId: number, propostaId: numbe
       .from(agendamentos)
       .where(and(eq(agendamentos.sessaoId, sessao.id), ne(agendamentos.estado, 'cancelado')));
 
-    await tx.insert(agendamentos).values({
-      propostaId,
-      sessaoId: sessao.id,
-      ordem: max + 1,
-      duracaoMin,
-      cirurgiaoId: equipa.cirurgiaoId,
-      ajudanteId: equipa.ajudanteId,
-      marcadoPor: userId,
-    });
+    const [novo] = await tx
+      .insert(agendamentos)
+      .values({
+        propostaId,
+        sessaoId: sessao.id,
+        ordem: max + 1,
+        duracaoMin,
+        cirurgiaoId: equipa.cirurgiaoId,
+        ajudanteId: equipa.ajudanteId,
+        marcadoPor: userId,
+      })
+      .returning({ id: agendamentos.id });
 
     await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, propostaId));
     await evento(tx, propostaId, 'em_lista', 'agendada', userId);
+
+    return novo.id;
   });
+
+  await registarMarcacao(userId, novoId, 'marcar', 'Doente marcado');
 }
 
 /** O cirurgião da marcação (ou a coordenação) pode alterá-la. */
@@ -319,6 +339,8 @@ export async function reporMarcacao(userId: number, agendamentoId: number) {
       .set({ lidoEm: sql`now()` })
       .where(and(eq(avisos.tipo, 'marcacao_cancelada'), isNull(avisos.lidoEm), sql`${avisos.dados}->>'agendamentoId' = ${String(a.ag.id)}`));
   });
+
+  await registarMarcacao(userId, a.ag.id, 'repor', 'Cancelamento revertido');
 }
 
 /** Muda o cirurgião e o ajudante de um doente marcado (nulo = os da sessão). */
@@ -328,6 +350,7 @@ export async function alterarEquipaMarcacao(userId: number, agendamentoId: numbe
   await validarEquipaDoente(a.sessao.blocoId, equipa);
 
   await db.update(agendamentos).set({ cirurgiaoId: equipa.cirurgiaoId, ajudanteId: equipa.ajudanteId }).where(eq(agendamentos.id, a.ag.id));
+  await registarMarcacao(userId, a.ag.id, 'equipa', 'Equipa do doente alterada');
 }
 
 /** Muda a sessão ou a duração; volta a "marcado" e a secretária confirma de novo. */
@@ -365,6 +388,13 @@ export async function mover(userId: number, agendamentoId: number, sessaoId: num
 
     await evento(tx, a.proposta.id, 'agendada', 'agendada', userId, `Marcação alterada para a sessão de ${nova.data}`);
   });
+
+  const mudouSessao = nova.id !== a.ag.sessaoId;
+  await registarMarcacao(userId, a.ag.id, 'mover', mudouSessao ? `Movido (antes: ${a.sessao.data} ${hhmm(a.sessao.inicio)})` : 'Duração alterada');
+
+  if (mudouSessao && a.sessao.data.slice(0, 7) !== nova.data.slice(0, 7)) {
+    await registarAlteracao({ blocoId: a.sessao.blocoId, data: a.sessao.data, userId, acao: 'mover', descricao: `Um doente saiu desta data (movido para ${nova.data})` });
+  }
 }
 
 /** O cirurgião retira a marcação: o doente volta à lista, sem aviso à secretária. */
@@ -381,6 +411,8 @@ export async function retirar(userId: number, agendamentoId: number) {
     await tx.update(propostas).set({ estado: 'em_lista' }).where(eq(propostas.id, a.proposta.id));
     await evento(tx, a.proposta.id, 'agendada', 'em_lista', userId, 'Marcação retirada pelo cirurgião');
   });
+
+  await registarMarcacao(userId, a.ag.id, 'retirar', 'Marcação retirada pelo cirurgião');
 }
 
 /** A secretária confirma. */
@@ -393,6 +425,7 @@ export async function confirmar(userId: number, agendamentoId: number) {
   }
 
   await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId }).where(eq(agendamentos.id, a.ag.id));
+  await registarMarcacao(userId, a.ag.id, 'confirmar', 'Marcação confirmada');
 }
 
 /** O que realmente aconteceu na cirurgia. */
@@ -460,6 +493,8 @@ export async function registarCirurgia(userId: number, agendamentoId: number, d:
     await tx.insert(opcoesClinicas).values(intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))).onConflictDoNothing();
     await evento(tx, a.proposta.id, 'agendada', 'realizada', userId, `Cirurgia realizada: ${intervencoes.join('; ')}`);
   });
+
+  await registarMarcacao(userId, a.ag.id, 'operado', `Cirurgia confirmada (${intervencoes.join('; ')})`);
 }
 
 /** Desfaz o registo da cirurgia: a marcação volta a "confirmado" (se já tinha sido confirmada) ou "marcado". */
@@ -488,6 +523,8 @@ export async function desfazerCirurgia(userId: number, agendamentoId: number) {
     await tx.update(propostas).set({ estado: 'agendada' }).where(eq(propostas.id, a.proposta.id));
     await evento(tx, a.proposta.id, 'realizada', 'agendada', userId, 'Registo da cirurgia desfeito');
   });
+
+  await registarMarcacao(userId, a.ag.id, 'desfazer_operado', 'Registo da cirurgia desfeito');
 }
 
 /**
@@ -516,6 +553,8 @@ export async function reordenarSessao(userId: number, sessaoId: number, ids: num
       await tx.update(agendamentos).set({ ordem: i + 1 }).where(eq(agendamentos.id, id));
     }
   });
+
+  await registarAlteracao({ blocoId: sessao.blocoId, data: sessao.data, userId, acao: 'ordem', descricao: `Ordem do dia alterada · ${sessao.data} ${hhmm(sessao.inicio)}–${hhmm(sessao.fim)}` });
 }
 
 /** Reverte uma confirmação: a marcação volta a "marcado". */
@@ -528,6 +567,7 @@ export async function desconfirmar(userId: number, agendamentoId: number) {
   }
 
   await db.update(agendamentos).set({ estado: 'marcado', decididoPor: null }).where(eq(agendamentos.id, a.ag.id));
+  await registarMarcacao(userId, a.ag.id, 'desconfirmar', 'Confirmação desfeita');
 }
 
 /** A secretária cancela: o doente volta à lista e o cirurgião é avisado na app. */
@@ -567,6 +607,8 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
       },
     });
   });
+
+  await registarMarcacao(userId, a.ag.id, 'cancelar', `Marcação cancelada (${motivo})`);
 }
 
 /** Coordenação, secretariado, admin de bloco, ou o cirurgião da proposta. */
@@ -690,12 +732,14 @@ export async function criarSessaoAvulsa(userId: number, d: DadosSessao) {
   }
 
   await db.insert(sessoes).values({ ...d, origem: 'avulsa', estado: 'aberta' });
+  await registarAlteracao({ blocoId: d.blocoId, data: d.data, userId, acao: 'sessao_criada', descricao: `Sessão avulsa criada · ${d.data} ${hhmm(d.inicio)}–${hhmm(d.fim)}` });
 }
 
 export async function alterarEstadoSessao(userId: number, sessaoId: number, estado: 'aberta' | 'libertada' | 'fechada') {
   const s = await carregarSessao(sessaoId);
   await exige(userId, s.blocoId, ['coordenacao']);
   await db.update(sessoes).set({ estado }).where(eq(sessoes.id, sessaoId));
+  await registarAlteracao({ blocoId: s.blocoId, data: s.data, userId, acao: 'sessao_estado', descricao: `Sessão ${estado === 'aberta' ? 'reaberta' : estado} · ${s.data} ${hhmm(s.inicio)}–${hhmm(s.fim)}` });
 }
 
 /** Edita uma sessão. A data só muda nas avulsas (as de horário regeneram-se pela data original). */
@@ -722,6 +766,14 @@ export async function editarSessao(userId: number, id: number, d: Omit<DadosSess
   }
 
   await db.update(sessoes).set(d).where(eq(sessoes.id, id));
+
+  const antes = `${s.data} ${hhmm(s.inicio)}–${hhmm(s.fim)}`;
+  const depois = `${d.data} ${hhmm(d.inicio)}–${hhmm(d.fim)}`;
+  await registarAlteracao({ blocoId: s.blocoId, data: d.data, userId, acao: 'sessao_editada', descricao: antes === depois ? `Equipa da sessão alterada · ${depois}` : `Sessão editada: ${antes} → ${depois}` });
+
+  if (s.data.slice(0, 7) !== d.data.slice(0, 7)) {
+    await registarAlteracao({ blocoId: s.blocoId, data: s.data, userId, acao: 'sessao_editada', descricao: `Sessão passou para ${d.data}: ${antes}` });
+  }
 }
 
 /** Apaga uma sessão avulsa (ou sem horário associado) sem marcações ativas (as canceladas apagam-se com ela). */
@@ -741,6 +793,8 @@ export async function apagarSessao(userId: number, id: number) {
     await tx.delete(agendamentos).where(eq(agendamentos.sessaoId, id));
     await tx.delete(sessoes).where(eq(sessoes.id, id));
   });
+
+  await registarAlteracao({ blocoId: s.blocoId, data: s.data, userId, acao: 'sessao_apagada', descricao: `Sessão apagada · ${s.data} ${hhmm(s.inicio)}–${hhmm(s.fim)}` });
 }
 
 export async function criarHorario(userId: number, d: Omit<DadosSessao, 'data'> & { diaSemana: number }) {
@@ -787,7 +841,7 @@ export async function removerHorario(userId: number, id: number) {
  * Idempotente; salta (e devolve) as sessões em conflito de equipa.
  */
 export async function gerarSessoes(
-  o: { semanas?: number; inicio?: string; blocoId?: number } = {},
+  o: { semanas?: number; inicio?: string; blocoId?: number; userId?: number | null } = {},
 ): Promise<{ criadas: number; ignoradas: string[] }> {
   const modelos = await db
     .select()
@@ -797,6 +851,7 @@ export async function gerarSessoes(
   const fim = somarDias(inicio, (o.semanas ?? 8) * 7);
   let criadas = 0;
   const ignoradas: string[] = [];
+  const criadasPorMes = new Map<string, { blocoId: number; mes: string; n: number }>();
 
   for (const m of modelos) {
     for (let dia = inicio; dia <= fim; dia = somarDias(dia, 1)) {
@@ -836,7 +891,16 @@ export async function gerarSessoes(
         })
         .onConflictDoNothing();
       criadas += 1;
+
+      const chave = `${m.blocoId}|${dia.slice(0, 7)}`;
+      const c = criadasPorMes.get(chave) ?? { blocoId: m.blocoId, mes: dia.slice(0, 7), n: 0 };
+      c.n += 1;
+      criadasPorMes.set(chave, c);
     }
+  }
+
+  for (const c of criadasPorMes.values()) {
+    await registarAlteracao({ blocoId: c.blocoId, data: `${c.mes}-01`, userId: o.userId ?? null, acao: 'geracao', descricao: `${c.n} ${c.n === 1 ? 'sessão gerada' : 'sessões geradas'} a partir dos horários${o.userId ? '' : ' (automático)'}` });
   }
 
   return { criadas, ignoradas };
@@ -854,7 +918,7 @@ export async function gerarSessoesDoBloco(userId: number, blocoId: number, inici
     throw new ErroNegocio('O número de semanas deve estar entre 1 e 52.');
   }
 
-  return gerarSessoes({ inicio, semanas, blocoId });
+  return gerarSessoes({ inicio, semanas, blocoId, userId });
 }
 
 export async function marcarAvisoLido(userId: number, avisoId: number) {

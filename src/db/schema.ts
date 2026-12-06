@@ -186,3 +186,37 @@ export const opcoesClinicas = pgTable(
   },
   (t) => [unique().on(t.tipo, t.nome)],
 );
+
+/** Registo de cada alteração à escala (sessões e marcações), organizado por mês. */
+export const registoAlteracoes = pgTable(
+  'registo_alteracoes',
+  {
+    id: serial('id').primaryKey(),
+    blocoId: integer('bloco_id').notNull().references(() => blocos.id, { onDelete: 'cascade' }),
+    mes: text('mes').notNull(), // AAAA-MM
+    data: date('data', { mode: 'string' }),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }), // nulo = automático
+    acao: text('acao').notNull(),
+    descricao: text('descricao').notNull(),
+    criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index().on(t.blocoId, t.mes, t.criadoEm)],
+);
+
+/** Versões guardadas da escala de um mês (sessões e marcações), para consultar e restaurar. */
+export const versoesEscala = pgTable(
+  'versoes_escala',
+  {
+    id: serial('id').primaryKey(),
+    blocoId: integer('bloco_id').notNull().references(() => blocos.id, { onDelete: 'cascade' }),
+    mes: text('mes').notNull(),
+    nome: text('nome').notNull(),
+    automatica: boolean('automatica').notNull().default(false),
+    userId: integer('user_id').references(() => users.id, { onDelete: 'set null' }),
+    criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
+    nSessoes: integer('n_sessoes').notNull(),
+    nDoentes: integer('n_doentes').notNull(),
+    dados: jsonb('dados').notNull(),
+  },
+  (t) => [index().on(t.blocoId, t.mes, t.criadaEm)],
+);

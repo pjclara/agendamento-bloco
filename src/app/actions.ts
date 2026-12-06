@@ -6,6 +6,7 @@ import { exigeAdmin, exigeUtilizador, iniciarSessao, terminarSessao } from '@/li
 import { blocosDoUtilizador } from '@/lib/acesso';
 import { dadosMapa, type SessaoMapa } from '@/lib/consultas';
 import * as dom from '@/lib/dominio';
+import * as vs from '@/lib/versoes';
 import { ErroNegocio } from '@/lib/util';
 import * as bl from '@/lib/blocos';
 import * as op from '@/lib/opcoes';
@@ -133,6 +134,18 @@ async function desfazerCirurgia_(agendamentoId: number) {
 
 async function reordenarSessao_(sessaoId: number, ids: number[]) {
   return correr((uid) => dom.reordenarSessao(uid, sessaoId, ids), ['/mapa']);
+}
+
+async function guardarVersao_(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) => vs.guardarVersao(uid, inteiro(f, 'bloco_id'), texto(f, 'mes'), texto(f, 'nome')), ['/escala']);
+}
+
+async function restaurarVersao_(versaoId: number) {
+  return correr((uid) => vs.restaurarVersao(uid, versaoId), ['/escala', '/mapa', '/mapa/mensal', '/lista', '/operados']);
+}
+
+async function apagarVersao_(versaoId: number) {
+  return correr((uid) => vs.apagarVersao(uid, versaoId), ['/escala']);
 }
 
 async function reporMarcacao_(agendamentoId: number) {
@@ -492,4 +505,16 @@ export async function sessoesDoDia(blocoId: number, data: string): Promise<{ ses
   const { sessoes } = await dadosMapa(blocoId, data, data, bloco.perfil, u.id);
 
   return { sessoes };
+}
+
+export async function guardarVersao(...a: Parameters<typeof guardarVersao_>) {
+  return sucesso(await guardarVersao_(...a), 'Versão da escala guardada.');
+}
+
+export async function restaurarVersao(...a: Parameters<typeof restaurarVersao_>) {
+  return sucesso(await restaurarVersao_(...a), 'Escala restaurada. Foi guardada uma versão do estado anterior.');
+}
+
+export async function apagarVersao(...a: Parameters<typeof apagarVersao_>) {
+  return sucesso(await apagarVersao_(...a), 'Versão apagada.');
 }
