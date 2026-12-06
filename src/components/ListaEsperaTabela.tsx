@@ -19,7 +19,6 @@ export type LinhaLista = {
   origem: string;
   patologia: string;
   intervencao: string;
-  regime: string;
   prioridade: string;
   prioridadeId: number;
   cirurgiao: string;
@@ -54,7 +53,6 @@ function Limite({ l }: { l: LinhaLista }) {
     </Badge>
   );
 }
-const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
 const TOM: Record<string, 'destructive' | 'warning' | 'muted'> = { Urgente: 'destructive', Prioritário: 'warning', Normal: 'muted' };
 
 export default function ListaEsperaTabela({
@@ -79,18 +77,17 @@ export default function ListaEsperaTabela({
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [prioridade, setPrioridade] = useState('');
-  const [regime, setRegime] = useState('');
   const [pagina, setPagina] = useState(0);
 
   const filtradas = useMemo(
-    () => linhas.filter((l) => (!prioridade || l.prioridade === prioridade) && (!regime || l.regime === regime)),
-    [linhas, prioridade, regime],
+    () => linhas.filter((l) => !prioridade || l.prioridade === prioridade),
+    [linhas, prioridade],
   );
 
   const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
   const atual = Math.min(pagina, paginas - 1);
   const visiveis = filtradas.slice(atual * POR_PAGINA, (atual + 1) * POR_PAGINA);
-  const filtrado = !!(prioridade || regime || pesquisa);
+  const filtrado = !!(prioridade || pesquisa);
 
   const filtro = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLSelectElement>) => {
     set(e.target.value);
@@ -125,11 +122,6 @@ export default function ListaEsperaTabela({
             <option key={p.id}>{p.nome}</option>
           ))}
         </Select>
-        <Select aria-label="Filtrar por regime" value={regime} onChange={filtro(setRegime)}>
-          <option value="">Todos os regimes</option>
-          <option value="ambulatorio">Ambulatório</option>
-          <option value="internado">Internado</option>
-        </Select>
 
         {pesquisa && (
           <Button asChild variant="secondary" size="sm">
@@ -139,16 +131,15 @@ export default function ListaEsperaTabela({
             </Link>
           </Button>
         )}
-        {(prioridade || regime) && (
+        {prioridade && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setPrioridade('');
-              setRegime('');
             }}
           >
-            Limpar filtros
+            Limpar filtro
           </Button>
         )}
 
@@ -175,7 +166,6 @@ export default function ListaEsperaTabela({
                   <th className="px-4 py-2.5">Prioridade</th>
                   <th className="px-4 py-2.5">Doente</th>
                   <th className="px-4 py-2.5">Patologia e intervenção</th>
-                  <th className="px-4 py-2.5">Regime</th>
                   <th className="px-4 py-2.5">Cirurgião</th>
                   <th className="whitespace-nowrap px-4 py-2.5 text-right">Em lista</th>
                   <th className="px-4 py-2.5" />
@@ -208,7 +198,6 @@ export default function ListaEsperaTabela({
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3">{REGIME[l.regime] ?? l.regime}</td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <span className="inline-flex items-center gap-2">
                         <span className="size-2.5 rounded-full" style={{ backgroundColor: corCirurgiao(l.cirurgiaoId).forte }} />
@@ -248,7 +237,7 @@ export default function ListaEsperaTabela({
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  {l.patologia} · {REGIME[l.regime] ?? l.regime} · {l.cirurgiao} · {l.diasEmLista} dias em lista
+                  {l.patologia} · {l.cirurgiao} · {l.diasEmLista} dias em lista
                 </p>
                 {acoes(l)}
               </li>

@@ -18,7 +18,6 @@ type Dados = {
   origem: string;
   patologia: string;
   intervencao: string;
-  regime: string;
   prioridadeId: number;
   duracaoEstimadaMin: number | null;
   notas: string | null;
@@ -99,12 +98,6 @@ export default function EditarProposta({
               <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} inicial={p.intervencao.split('; ')} />
             </div>
 
-            <Field rotulo="Regime">
-              <Select name="regime" defaultValue={p.regime} className="w-full">
-                <option value="ambulatorio">Ambulatório</option>
-                <option value="internado">Internado</option>
-              </Select>
-            </Field>
             <Field rotulo="Duração estimada (min)">
               <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={p.duracaoEstimadaMin ?? 60} />
             </Field>

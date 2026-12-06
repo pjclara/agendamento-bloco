@@ -67,7 +67,7 @@ export const propostas = pgTable(
     origem: text('origem').notNull(),
     patologia: text('patologia').notNull(),
     intervencao: text('intervencao').notNull(),
-    regime: text('regime').notNull(), // ambulatorio, internado
+    regime: text('regime'), // já não usado (antes: ambulatorio, internado)
     prioridadeId: integer('prioridade_id').notNull().references(() => prioridades.id),
     dataInscricao: date('data_inscricao', { mode: 'string' }).notNull(),
     duracaoEstimadaMin: smallint('duracao_estimada_min'),

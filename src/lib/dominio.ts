@@ -29,7 +29,6 @@ export type NovaProposta = {
   origem: string;
   patologias: string[];
   intervencoes: string[];
-  regime: 'ambulatorio' | 'internado';
   prioridadeId: number;
   duracaoEstimadaMin: number | null;
   notas: string;
@@ -110,7 +109,6 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
         origem,
         patologia: patologias.join('; '),
         intervencao: intervencoes.join('; '),
-        regime: d.regime,
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
         notas: d.notas.trim() || null,
@@ -651,7 +649,7 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
   });
 }
 
-export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'regime' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite' | 'cirurgiaoId' | 'ajudanteId'>;
+export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite' | 'cirurgiaoId' | 'ajudanteId'>;
 
 /** Edita uma proposta em lista de espera ou já agendada. */
 export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
@@ -678,7 +676,6 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
         origem,
         patologia: patologias.join('; '),
         intervencao: intervencoes.join('; '),
-        regime: d.regime,
         prioridadeId: d.prioridadeId,
         duracaoEstimadaMin: d.duracaoEstimadaMin,
         notas: d.notas.trim() || null,

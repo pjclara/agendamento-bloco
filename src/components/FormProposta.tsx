@@ -70,7 +70,7 @@ export default function FormProposta({
         </datalist>
       </Field>
       <Field rotulo="Prioridade">
-        <Select name="prioridade_id" required defaultValue={prioridades.at(-1)?.id} className="w-full">
+        <Select name="prioridade_id" required defaultValue={prioridades.find((p) => p.nome === 'Normal')?.id ?? prioridades.at(-1)?.id} className="w-full">
           {prioridades.map((p) => (
             <option key={p.id} value={p.id}>
               {p.nome}
@@ -86,12 +86,6 @@ export default function FormProposta({
         <MultiSelecao nome="intervencao" rotulo="Intervenções propostas" opcoes={opcoes.intervencoes} />
       </div>
 
-      <Field rotulo="Regime">
-        <Select name="regime" className="w-full">
-          <option value="ambulatorio">Ambulatório</option>
-          <option value="internado">Internado</option>
-        </Select>
-      </Field>
       <Field rotulo="Duração estimada (min)">
         <Input name="duracao_estimada_min" type="number" min={15} step={15} defaultValue={60} />
       </Field>

@@ -1,4 +1,4 @@
-import { CalendarCheck, Filter, Home, Hospital, Stethoscope } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Filter, Stethoscope, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
 import OperadosTabela from '@/components/OperadosTabela';
 import { Button } from '@/components/ui/button';
@@ -29,8 +29,8 @@ export default async function Operados({ searchParams }: { searchParams: Promise
   }
 
   const linhas = await listaOperados(bloco.id, de, ate);
-  const ambulatorio = linhas.filter((l) => l.regime === 'ambulatorio').length;
-  const internado = linhas.length - ambulatorio;
+  const diasComCirurgias = new Set(linhas.map((l) => l.data)).size;
+  const media = diasComCirurgias ? (linhas.length / diasComCirurgias).toFixed(1).replace('.', ',') : '0';
   const cirurgioes = new Set(linhas.map((l) => l.cirurgiao).filter(Boolean)).size;
   const atalho = (dias: number) => `/operados?bloco=${bloco.id}&de=${somarDias(hoje(), -dias)}&ate=${hoje()}`;
 
@@ -40,8 +40,8 @@ export default async function Operados({ searchParams }: { searchParams: Promise
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard rotulo="Operados no período" valor={linhas.length} icone={CalendarCheck} />
-        <StatCard rotulo="Ambulatório" valor={ambulatorio} icone={Home} />
-        <StatCard rotulo="Internado" valor={internado} icone={Hospital} />
+        <StatCard rotulo="Dias com cirurgias" valor={diasComCirurgias} icone={CalendarDays} />
+        <StatCard rotulo="Média por dia" valor={media} icone={TrendingUp} />
         <StatCard rotulo="Cirurgiões" valor={cirurgioes} icone={Stethoscope} />
       </div>
 

@@ -15,7 +15,6 @@ export type LinhaOperado = {
   data: string;
   doente: string;
   processo: string;
-  regime: string;
   patologia: string;
   intervencao: string;
   diferente: boolean;
@@ -26,7 +25,6 @@ export type LinhaOperado = {
 };
 
 const POR_PAGINA = 20;
-const REGIME: Record<string, string> = { ambulatorio: 'Ambulatório', internado: 'Internado' };
 const dataPt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
@@ -108,7 +106,6 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                   <th className="px-4 py-2.5">Data</th>
                   <th className="px-4 py-2.5">Doente</th>
                   <th className="px-4 py-2.5">Intervenção realizada</th>
-                  <th className="px-4 py-2.5">Regime</th>
                   <th className="px-4 py-2.5">Equipa</th>
                 </tr>
               </thead>
@@ -131,7 +128,6 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                       </div>
                       <div className="text-xs text-muted-foreground">{l.patologia}</div>
                     </td>
-                    <td className="px-4 py-3">{REGIME[l.regime] ?? l.regime}</td>
                     <td className="px-4 py-3 text-xs">
                       <div className="flex items-center gap-2 text-sm">
                         {l.cirurgiaoId && <span className="size-2.5 rounded-full" style={{ backgroundColor: corCirurgiao(l.cirurgiaoId).forte }} />}
@@ -170,7 +166,7 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                 </div>
                 <p className="text-sm">{l.intervencao}</p>
                 <p className="text-xs text-muted-foreground">
-                  {REGIME[l.regime] ?? l.regime} · cir. {l.cirurgiao ?? '—'}
+                  cir. {l.cirurgiao ?? '—'}
                   {l.ajudante && ` · aj. ${l.ajudante}`}
                   {l.anestesista && ` · anest. ${l.anestesista}`}
                 </p>
