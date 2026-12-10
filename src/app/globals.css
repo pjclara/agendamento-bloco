@@ -25,6 +25,51 @@
   color-scheme: light;
 }
 
+/* ---------- Cor de cada bloco: tinge fundo, realces e menu lateral da página inteira ---------- */
+[data-bloco='sanfil'] {
+  --background: #e8f2fc;
+  --lateral: #d6e9fa;
+  --muted: #dcebf9;
+  --border: #b6d3ee;
+  --primary: #0369a1;
+  --accent: #c7e1f7;
+  --accent-foreground: #075985;
+  --ring: #0ea5e9;
+}
+
+[data-bloco='coimbra'] {
+  --background: #fdf3df;
+  --lateral: #fbe8c2;
+  --muted: #fbebc9;
+  --border: #f0d49a;
+  --primary: #b45309;
+  --accent: #fbdfa5;
+  --accent-foreground: #92400e;
+  --ring: #f59e0b;
+}
+
+.dark [data-bloco='sanfil'] {
+  --background: #08182b;
+  --lateral: #0c2038;
+  --muted: #10294a;
+  --border: #1e3d63;
+  --primary: #0ea5e9;
+  --accent: #0f2f52;
+  --accent-foreground: #bae6fd;
+  --ring: #38bdf8;
+}
+
+.dark [data-bloco='coimbra'] {
+  --background: #1d1405;
+  --lateral: #28190a;
+  --muted: #33210c;
+  --border: #5a3d14;
+  --primary: #f59e0b;
+  --accent: #3d2a0c;
+  --accent-foreground: #fde68a;
+  --ring: #fbbf24;
+}
+
 .dark {
   --background: #0b1020;
   --foreground: #e6e9f2;

@@ -57,7 +57,7 @@ export default function AppShell({
   const props = { caminho, consulta, gere, admin, temBloco: blocos.length > 0 };
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-background text-foreground" data-bloco={bloco ? (/sanfil/i.test(bloco.nome) ? 'sanfil' : 'coimbra') : undefined}>
       <a href="#conteudo" className="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:left-3 focus:top-3">
         Saltar para o conteúdo
       </a>

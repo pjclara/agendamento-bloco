@@ -28,7 +28,7 @@ export default function Sidebar({
   blocoId?: number;
 }) {
   return (
-    <div className="flex h-full flex-col bg-card">
+    <div className="flex h-full flex-col bg-[var(--lateral,var(--card))]">
       <div className={cn('flex h-14 items-center gap-2 border-b px-4', colapsada && 'justify-center px-0')}>
         <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm">
           <CalendarHeart className="size-4" />

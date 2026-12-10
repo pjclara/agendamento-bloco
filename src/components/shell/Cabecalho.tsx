@@ -16,8 +16,8 @@ export type AvisoNav = { id: number; doente: string; processo: string; intervenc
 /** Cada bloco tem a sua cor, para não se confundir em que bloco se está a trabalhar. */
 function estiloBloco(nome: string) {
   return /sanfil/i.test(nome)
-    ? { cabecalho: 'bg-sky-50 dark:bg-sky-950/40 border-b-2 border-b-sky-500', etiqueta: 'bg-sky-600 text-white' }
-    : { cabecalho: 'bg-amber-50 dark:bg-amber-950/40 border-b-2 border-b-amber-500', etiqueta: 'bg-amber-600 text-white' };
+    ? { cabecalho: 'bg-sky-100/90 dark:bg-sky-950/70 border-b-2 border-b-sky-500', etiqueta: 'bg-sky-600 text-white' }
+    : { cabecalho: 'bg-amber-100/90 dark:bg-amber-950/70 border-b-2 border-b-amber-500', etiqueta: 'bg-amber-600 text-white' };
 }
 
 export default function Cabecalho({
