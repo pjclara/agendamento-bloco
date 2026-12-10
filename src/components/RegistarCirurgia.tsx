@@ -11,15 +11,17 @@ import type { AlvoEquipa } from './EditarEquipaMarcacao';
 import MultiSelecao from './MultiSelecao';
 import { useAcaoForm } from './useAcaoForm';
 
-function Formulario({ alvo, equipa, intervencoes, aoFechar }: { alvo: AlvoEquipa; equipa: { id: number; nome: string }[]; intervencoes: string[]; aoFechar: () => void }) {
+type Pessoa = { id: number; nome: string };
+
+function Formulario({ alvo, equipa, anestesistas, intervencoes, aoFechar }: { alvo: AlvoEquipa; equipa: Pessoa[]; anestesistas: Pessoa[]; intervencoes: string[]; aoFechar: () => void }) {
   const [enviar, aEnviar] = useAcaoForm(registarCirurgia, aoFechar);
   const { sessao, agendamento: a } = alvo;
 
-  const pessoa = (nome: string, rotulo: string, valor: number | null, obrigatorio: boolean) => (
+  const pessoa = (nome: string, rotulo: string, valor: number | null, obrigatorio: boolean, lista: Pessoa[] = equipa) => (
     <Field rotulo={rotulo}>
       <Select name={nome} required={obrigatorio} defaultValue={valor ?? ''} className="w-full">
         {!obrigatorio && <option value="">—</option>}
-        {equipa.map((p) => (
+        {lista.map((p) => (
           <option key={p.id} value={p.id}>
             {p.nome}
           </option>
@@ -38,7 +40,7 @@ function Formulario({ alvo, equipa, intervencoes, aoFechar }: { alvo: AlvoEquipa
 
       {pessoa('cirurgiao_id', 'Cirurgião', a.corId, true)}
       {pessoa('ajudante_id', 'Ajudante', a.ajudanteEfetivoId, false)}
-      {pessoa('anestesista_id', 'Anestesista', sessao.anestesistaId, false)}
+      {pessoa('anestesista_id', 'Anestesista', sessao.anestesistaId, false, anestesistas)}
 
       <p className="text-xs text-muted-foreground sm:col-span-3">Confirme o que realmente aconteceu. Ao registar, o doente sai da lista de espera e passa para a página “Operados”.</p>
 
@@ -59,11 +61,13 @@ function Formulario({ alvo, equipa, intervencoes, aoFechar }: { alvo: AlvoEquipa
 export default function RegistarCirurgia({
   alvo,
   equipa,
+  anestesistas,
   intervencoes,
   aoFechar,
 }: {
   alvo: { sessao: SessaoMapa; agendamento: SessaoMapa['agendamentos'][number] } | null;
-  equipa: { id: number; nome: string }[];
+  equipa: Pessoa[];
+  anestesistas: Pessoa[];
   intervencoes: string[];
   aoFechar: () => void;
 }) {
@@ -76,7 +80,7 @@ export default function RegistarCirurgia({
             {alvo?.agendamento.doente} · sessão de {alvo?.sessao.data}
           </DialogDescription>
         </DialogHeader>
-        {alvo && <Formulario key={alvo.agendamento.id} alvo={alvo} equipa={equipa} intervencoes={intervencoes} aoFechar={aoFechar} />}
+        {alvo && <Formulario key={alvo.agendamento.id} alvo={alvo} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} aoFechar={aoFechar} />}
       </DialogContent>
     </Dialog>
   );

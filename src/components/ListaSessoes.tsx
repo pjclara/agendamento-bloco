@@ -54,6 +54,7 @@ export default function ListaSessoes({
   propostaInicial,
   hoje,
   equipa,
+  anestesistas,
   origens,
   prioridades,
   opcoes,
@@ -70,6 +71,7 @@ export default function ListaSessoes({
   propostaInicial: number | null;
   hoje: string;
   equipa: { id: number; nome: string }[];
+  anestesistas: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
@@ -607,9 +609,9 @@ export default function ListaSessoes({
       )}
 
       <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
-      <RegistarCirurgia alvo={operarDe} equipa={equipa} intervencoes={opcoes.intervencoes} aoFechar={() => setOperarDe(null)} />
+      <RegistarCirurgia alvo={operarDe} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} aoFechar={() => setOperarDe(null)} />
       <EditarEquipaMarcacao alvo={equipaDe} equipa={equipa} aoFechar={() => setEquipaDe(null)} />
-      <EditarSessao s={aEditar} equipa={equipa} aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
+      <EditarSessao s={aEditar} equipa={equipa} anestesistas={anestesistas}aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
     </div>
   );
 }

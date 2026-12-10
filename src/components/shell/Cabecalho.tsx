@@ -13,6 +13,13 @@ import ThemeToggle from './ThemeToggle';
 export type BlocoNav = { id: number; nome: string; perfil: string };
 export type AvisoNav = { id: number; doente: string; processo: string; intervencao: string; dataSessao: string; motivo: string };
 
+/** Cada bloco tem a sua cor, para não se confundir em que bloco se está a trabalhar. */
+function estiloBloco(nome: string) {
+  return /sanfil/i.test(nome)
+    ? { cabecalho: 'bg-sky-50 dark:bg-sky-950/40 border-b-2 border-b-sky-500', etiqueta: 'bg-sky-600 text-white' }
+    : { cabecalho: 'bg-amber-50 dark:bg-amber-950/40 border-b-2 border-b-amber-500', etiqueta: 'bg-amber-600 text-white' };
+}
+
 export default function Cabecalho({
   caminho,
   bloco,
@@ -28,6 +35,7 @@ export default function Cabecalho({
   user: { nome: string; email: string };
   aoAbrirMenu: () => void;
 }) {
+  const cor = bloco ? estiloBloco(bloco.nome) : null;
   const migalhas = MIGALHAS[caminho] ?? [];
   const iniciais = user.nome
     .split(/\s+/)
@@ -37,13 +45,13 @@ export default function Cabecalho({
     .join('');
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-card/80 px-4 backdrop-blur">
+    <header className={`sticky top-0 z-30 flex h-14 items-center gap-3 border-b px-4 backdrop-blur ${cor?.cabecalho ?? 'bg-card/80'}`}>
       <Button variant="ghost" size="icon" className="md:hidden" aria-label="Abrir menu" onClick={aoAbrirMenu}>
         <Menu />
       </Button>
 
       <nav aria-label="Localização" className="hidden min-w-0 items-center gap-1 text-sm sm:flex">
-        {bloco && <span className="truncate text-muted-foreground">{bloco.nome}</span>}
+        {bloco && <span className={`truncate rounded-md px-2.5 py-1 text-sm font-bold ${cor?.etiqueta}`}>{bloco.nome}</span>}
         {migalhas.map((m, i) => (
           <span key={m} className="flex items-center gap-1">
             {(bloco || i > 0) && <ChevronRight className="size-3.5 text-muted-foreground" />}
@@ -65,7 +73,7 @@ export default function Cabecalho({
       {blocos.length > 1 && bloco && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm">
+            <Button size="sm" className={`font-bold ${cor?.etiqueta}`}>
               {bloco.nome}
               <ChevronDown />
             </Button>
@@ -76,6 +84,7 @@ export default function Cabecalho({
               <DropdownMenuItem key={b.id} asChild>
                 <Link href={`${caminho}?bloco=${b.id}`}>
                   {b.id === bloco.id ? <Check /> : <span className="size-4" />}
+                  <span className={`size-2.5 rounded-full ${estiloBloco(b.nome).etiqueta}`} />
                   {b.nome}
                 </Link>
               </DropdownMenuItem>

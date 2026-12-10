@@ -16,7 +16,8 @@ export async function blocosDoUtilizador(userId: number): Promise<BlocoAcesso[]>
     .where(eq(blocoUtilizador.userId, userId))
     .orderBy(asc(blocos.nome));
 
-  return linhas as BlocoAcesso[];
+  // o Bloco Sanfil é o principal: fica primeiro e, por isso, é o escolhido por defeito
+  return (linhas as BlocoAcesso[]).sort((a, b) => Number(/sanfil/i.test(b.nome)) - Number(/sanfil/i.test(a.nome)) || a.nome.localeCompare(b.nome));
 }
 
 export async function perfilNoBloco(userId: number, blocoId: number): Promise<Perfil | null> {

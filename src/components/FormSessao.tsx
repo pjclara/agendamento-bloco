@@ -17,6 +17,7 @@ export type ValoresSessao = { id?: number; data?: string; inicio?: string; fim?:
 export default function FormSessao({
   acao,
   equipa,
+  anestesistas,
   valores = {},
   blocoId,
   dataFixa,
@@ -25,6 +26,7 @@ export default function FormSessao({
 }: {
   acao: (estado: Resultado, f: FormData) => Promise<Resultado>;
   equipa: Pessoa[];
+  anestesistas: Pessoa[];
   valores?: ValoresSessao;
   blocoId?: number;
   /** sessões de horário não mudam de data */
@@ -40,11 +42,11 @@ export default function FormSessao({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado]);
 
-  const pessoa = (nome: string, titulo: string, valor: number | null | undefined, obrigatorio: boolean) => (
+  const pessoa = (nome: string, titulo: string, valor: number | null | undefined, obrigatorio: boolean, lista: Pessoa[] = equipa) => (
     <Field rotulo={titulo}>
       <Select name={nome} required={obrigatorio} defaultValue={valor ?? ''} className="w-full">
         {!obrigatorio && <option value="">—</option>}
-        {equipa.map((p) => (
+        {lista.map((p) => (
           <option key={p.id} value={p.id}>
             {p.nome}
           </option>
@@ -77,7 +79,7 @@ export default function FormSessao({
       <div className="hidden sm:block" />
       {pessoa('cirurgiao_id', 'Cirurgião', valores.cirurgiaoId, true)}
       {pessoa('ajudante_id', 'Ajudante', valores.ajudanteId, false)}
-      {pessoa('anestesista_id', 'Anestesista', valores.anestesistaId, false)}
+      {pessoa('anestesista_id', 'Anestesista', valores.anestesistaId, false, anestesistas)}
 
       <div className="sm:col-span-3 flex justify-end">
         <Button disabled={aEnviar}>

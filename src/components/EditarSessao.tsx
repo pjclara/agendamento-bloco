@@ -9,11 +9,13 @@ import FormSessao from './FormSessao';
 export default function EditarSessao({
   s,
   equipa,
+  anestesistas,
   aberto,
   aoFechar,
 }: {
   s: SessaoMapa | null;
   equipa: { id: number; nome: string }[];
+  anestesistas: { id: number; nome: string }[];
   aberto: boolean;
   aoFechar: () => void;
 }) {
@@ -31,6 +33,7 @@ export default function EditarSessao({
             key={s.id}
             acao={editarSessao}
             equipa={equipa}
+            anestesistas={anestesistas}
             valores={{ id: s.id, data: s.data, inicio: s.inicio, fim: s.fim, cirurgiaoId: s.cirurgiaoId, ajudanteId: s.ajudanteId, anestesistaId: s.anestesistaId }}
             dataFixa={!!s.modeloSessaoId}
             rotulo="Guardar"

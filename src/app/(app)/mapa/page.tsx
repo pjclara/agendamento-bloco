@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
-import { dadosMapa, diasPassados, equipaDoBloco, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
+import { anestesistasDoBloco, dadosMapa, diasPassados, equipaDoBloco, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { diasEntre, hoje, somarDias } from '@/lib/util';
 
@@ -34,9 +34,10 @@ export default async function Sessoes({
 
   const soMarcadas = sp.marcadas === '1';
 
-  const [mapa, equipa, prioridades, opcoes, sessoesAbertas, passados] = await Promise.all([
+  const [mapa, equipa, anestesistas, prioridades, opcoes, sessoesAbertas, passados] = await Promise.all([
     dadosMapa(bloco.id, de, ate, bloco.perfil, user.id, soMarcadas),
     equipaDoBloco(bloco.id),
+    anestesistasDoBloco(bloco.id),
     listarPrioridades(),
     opcoesDoCatalogo(),
     sessoesAbertasDoBloco(bloco.id),
@@ -49,7 +50,7 @@ export default async function Sessoes({
   return (
     <>
       <PageHeader titulo="Sessões" descricao={`${bloco.nome} · sessões operatórias e doentes marcados.`}>
-        {gere && <NovaSessao blocoId={bloco.id} equipa={equipa} />}
+        {gere && <NovaSessao blocoId={bloco.id} equipa={equipa} anestesistas={anestesistas} />}
       </PageHeader>
 
       <Card className="p-3">
@@ -97,6 +98,7 @@ export default async function Sessoes({
         propostaInicial={sp.proposta ? Number(sp.proposta) : null}
         hoje={hoje()}
         equipa={equipa}
+        anestesistas={anestesistas}
         origens={opcoes.origens}
         prioridades={prioridades}
         opcoes={opcoes}

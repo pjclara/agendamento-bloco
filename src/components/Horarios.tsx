@@ -31,14 +31,14 @@ type Horario = {
 
 const DIAS = ['', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
-function FormHorario({ blocoId, equipa, aoConcluir }: { blocoId: number; equipa: Pessoa[]; aoConcluir: () => void }) {
+function FormHorario({ blocoId, equipa, anestesistas, aoConcluir }: { blocoId: number; equipa: Pessoa[]; anestesistas: Pessoa[]; aoConcluir: () => void }) {
   const [enviar, aEnviar] = useAcaoForm(criarHorario, aoConcluir);
 
-  const pessoa = (nome: string, rotulo: string, obrigatorio: boolean) => (
+  const pessoa = (nome: string, rotulo: string, obrigatorio: boolean, lista: Pessoa[] = equipa) => (
     <Field rotulo={rotulo}>
       <Select name={nome} required={obrigatorio} className="w-full">
         {!obrigatorio && <option value="">—</option>}
-        {equipa.map((p) => (
+        {lista.map((p) => (
           <option key={p.id} value={p.id}>
             {p.nome}
           </option>
@@ -67,7 +67,7 @@ function FormHorario({ blocoId, equipa, aoConcluir }: { blocoId: number; equipa:
       </Field>
       {pessoa('cirurgiao_id', 'Cirurgião', true)}
       {pessoa('ajudante_id', 'Ajudante', false)}
-      {pessoa('anestesista_id', 'Anestesista', false)}
+      {pessoa('anestesista_id', 'Anestesista', false, anestesistas)}
       <div className="flex justify-end sm:col-span-3">
         <Button disabled={aEnviar}>
           {aEnviar && <LoaderCircle className="animate-spin" />}
@@ -78,7 +78,7 @@ function FormHorario({ blocoId, equipa, aoConcluir }: { blocoId: number; equipa:
   );
 }
 
-export default function Horarios({ blocoId, nomeBloco, horarios, equipa }: { blocoId: number; nomeBloco: string; horarios: Horario[]; equipa: Pessoa[] }) {
+export default function Horarios({ blocoId, nomeBloco, horarios, equipa, anestesistas }: { blocoId: number; nomeBloco: string; horarios: Horario[]; equipa: Pessoa[]; anestesistas: Pessoa[] }) {
   const [novo, setNovo] = useState(false);
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
   const [ocupado, iniciar] = useTransition();
@@ -190,7 +190,7 @@ export default function Horarios({ blocoId, nomeBloco, horarios, equipa }: { blo
             <DialogTitle>Novo horário semanal</DialogTitle>
             <DialogDescription>Repete-se todas as semanas, no dia e hora escolhidos.</DialogDescription>
           </DialogHeader>
-          {novo && <FormHorario blocoId={blocoId} equipa={equipa} aoConcluir={() => setNovo(false)} />}
+          {novo && <FormHorario blocoId={blocoId} equipa={equipa} anestesistas={anestesistas}aoConcluir={() => setNovo(false)} />}
         </DialogContent>
       </Dialog>
 
