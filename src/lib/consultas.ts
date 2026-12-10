@@ -17,23 +17,23 @@ import type { Perfil } from './acesso';
 import { equipaIds, procurarSessoes, descreve } from './conflitos';
 import { diasEntre, hhmm, hoje, minutosEntre, somarDias } from './util';
 
-async function profissionaisDoBloco(blocoId: number, perfil: string) {
+async function profissionaisDoBloco(blocoId: number, perfis: string[]) {
   return db
     .select({ id: users.id, nome: users.nome })
     .from(users)
     .innerJoin(blocoUtilizador, eq(blocoUtilizador.userId, users.id))
-    .where(and(eq(blocoUtilizador.blocoId, blocoId), eq(blocoUtilizador.perfil, perfil)))
+    .where(and(eq(blocoUtilizador.blocoId, blocoId), inArray(blocoUtilizador.perfil, perfis)))
     .orderBy(asc(users.nome));
 }
 
-/** Cirurgiões do bloco: os que podem ser cirurgião ou ajudante. */
+/** Quem pode ser cirurgião ou ajudante: cirurgiões e também a coordenação/admin, que costumam operar. */
 export async function equipaDoBloco(blocoId: number) {
-  return profissionaisDoBloco(blocoId, 'cirurgiao');
+  return profissionaisDoBloco(blocoId, ['cirurgiao', 'coordenacao', 'admin']);
 }
 
 /** Anestesistas do bloco: só aparecem nos selects de anestesia. */
 export async function anestesistasDoBloco(blocoId: number) {
-  return profissionaisDoBloco(blocoId, 'anestesista');
+  return profissionaisDoBloco(blocoId, ['anestesista']);
 }
 
 export async function listarPrioridades() {
