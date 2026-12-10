@@ -609,7 +609,7 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
   await registarMarcacao(userId, a.ag.id, 'cancelar', `Marcação cancelada (${motivo})`);
 }
 
-/** Coordenação, secretariado, admin de bloco, ou o cirurgião da proposta. */
+/** Coordenação, admin de bloco, ou o cirurgião da proposta (o secretariado não edita nem remove doentes). */
 async function exigeGestaoDaProposta(userId: number, propostaId: number) {
   const [p] = await db.select().from(propostas).where(eq(propostas.id, propostaId));
 
@@ -619,7 +619,7 @@ async function exigeGestaoDaProposta(userId: number, propostaId: number) {
 
   const perfil = await exige(userId, p.blocoId);
 
-  if (!['coordenacao', 'secretariado', 'admin'].includes(perfil) && !(perfil === 'cirurgiao' && p.cirurgiaoId === userId)) {
+  if (!['coordenacao', 'admin'].includes(perfil) && !(perfil === 'cirurgiao' && p.cirurgiaoId === userId)) {
     throw new ErroNegocio('Sem permissão para esta operação.');
   }
 

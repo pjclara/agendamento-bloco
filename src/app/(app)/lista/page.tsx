@@ -4,7 +4,7 @@ import ListaEsperaTabela from '@/components/ListaEsperaTabela';
 import NovaPropostaModal from '@/components/NovaPropostaModal';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
-import { podeDecidir, podeMarcar } from '@/lib/acesso';
+import { podeGerir, podeMarcar } from '@/lib/acesso';
 import { equipaDoBloco, listaEspera, listarPrioridades, opcoesDoCatalogo, sessoesAbertasDoBloco } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 
@@ -33,7 +33,7 @@ export default async function ListaEspera({ searchParams }: { searchParams: Prom
     ? completa.filter((p) => [p.doente, p.processo, p.patologia, p.intervencao, p.cirurgiao, p.origem].some((v) => v.toLowerCase().includes(pesquisa)))
     : completa;
 
-  const retira = (cirurgiaoId: number) => podeDecidir(bloco.perfil) || (bloco.perfil === 'cirurgiao' && cirurgiaoId === user.id);
+  const retira = (cirurgiaoId: number) => podeGerir(bloco.perfil) || (bloco.perfil === 'cirurgiao' && cirurgiaoId === user.id);
   const linhas = lista.map((p) => ({ ...p, gere: retira(p.cirurgiaoId) }));
 
   // Indicadores sobre a lista inteira do bloco (não mudam com a pesquisa).

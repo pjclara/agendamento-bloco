@@ -193,7 +193,7 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
         corId: m.agCirurgiaoId ?? s.cirurgiaoId,
         cirurgiao: m.agCirurgiao ?? cirurgiao,
         ajudante: m.agAjudante ?? ajudante,
-        editavel: gere || perfil === 'secretariado' || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
+        editavel: gere || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId),
         alteravel: gere || (perfil === 'cirurgiao' && (m.marcadoPor === userId || m.cirurgiaoProposta === userId || m.agCirurgiaoId === userId)),
       });
 
@@ -304,9 +304,19 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
 
   const marcacoes = ids.length
     ? await db
-        .select({ sessaoId: agendamentos.sessaoId, duracaoMin: agendamentos.duracaoMin })
+        .select({
+          sessaoId: agendamentos.sessaoId,
+          duracaoMin: agendamentos.duracaoMin,
+          estado: agendamentos.estado,
+          doente: doentes.nome,
+          processo: doentes.numeroProcesso,
+          intervencao: propostas.intervencao,
+        })
         .from(agendamentos)
+        .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
+        .innerJoin(doentes, eq(doentes.id, propostas.doenteId))
         .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
+        .orderBy(asc(agendamentos.ordem))
     : [];
 
   return linhas.map(({ s, cirurgiao }) => {
@@ -322,6 +332,7 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
       doentes: dela.length,
       duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
       duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
+      lista: dela.map((m) => ({ doente: m.doente, processo: m.processo, intervencao: m.intervencao, estado: m.estado, duracaoMin: m.duracaoMin })),
     };
   });
 }
