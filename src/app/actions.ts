@@ -155,8 +155,8 @@ async function retirarMarcacao_(agendamentoId: number) {
   return correr((uid) => dom.retirar(uid, agendamentoId));
 }
 
-async function confirmarMarcacao_(agendamentoId: number) {
-  return correr((uid) => dom.confirmar(uid, agendamentoId));
+async function confirmarMarcacao_(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr((uid) => dom.confirmar(uid, inteiro(f, 'id'), texto(f, 'data'), texto(f, 'via')));
 }
 
 async function cancelarMarcacao_(agendamentoId: number, motivo: string) {

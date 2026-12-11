@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useState } from 'react';
 import { criarProposta } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import InputDitado from './InputDitado';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
@@ -56,10 +57,10 @@ export default function FormProposta({
       {onCriada && <input type="hidden" name="modal" value="1" />}
 
       <Field rotulo="Nome do doente">
-        <Input name="nome" required autoComplete="off" />
+        <InputDitado modo="nome" name="nome" required autoComplete="off" />
       </Field>
       <Field rotulo="N.º de processo">
-        <Input name="numero_processo" required autoComplete="off" />
+        <InputDitado modo="numero" name="numero_processo" required autoComplete="off" />
       </Field>
       <Field rotulo="Origem">
         <Input name="origem" required list={listaOrigens} value={origem} onChange={(e) => setOrigem(e.target.value)} placeholder="Escolher ou escrever uma nova…" />

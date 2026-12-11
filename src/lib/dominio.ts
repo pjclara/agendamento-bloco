@@ -413,8 +413,10 @@ export async function retirar(userId: number, agendamentoId: number) {
   await registarMarcacao(userId, a.ag.id, 'retirar', 'Marcação retirada pelo cirurgião');
 }
 
-/** A secretária confirma. */
-export async function confirmar(userId: number, agendamentoId: number) {
+export const MODOS_CONFIRMACAO = { telefone: 'Telefone', email: 'Email', mensagem: 'Mensagem' } as const;
+
+/** A secretária confirma com o doente, registando quando e por que meio. */
+export async function confirmar(userId: number, agendamentoId: number, data: string, via: string) {
   const a = await carregarAgendamento(agendamentoId);
   await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
 
@@ -422,8 +424,18 @@ export async function confirmar(userId: number, agendamentoId: number) {
     throw new ErroNegocio('Só se confirmam marcações no estado "marcado".');
   }
 
-  await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId }).where(eq(agendamentos.id, a.ag.id));
-  await registarMarcacao(userId, a.ag.id, 'confirmar', 'Marcação confirmada');
+  if (!(via in MODOS_CONFIRMACAO)) {
+    throw new ErroNegocio('Indique como a confirmação foi feita.');
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || data > hoje()) {
+    throw new ErroNegocio('Indique a data da confirmação (não pode ser futura).');
+  }
+
+  const modo = MODOS_CONFIRMACAO[via as keyof typeof MODOS_CONFIRMACAO];
+
+  await db.update(agendamentos).set({ estado: 'confirmado', decididoPor: userId, confirmadoEm: data, confirmadoVia: via }).where(eq(agendamentos.id, a.ag.id));
+  await registarMarcacao(userId, a.ag.id, 'confirmar', `Marcação confirmada em ${data} (${modo.toLowerCase()})`);
 }
 
 /** O que realmente aconteceu na cirurgia. */
@@ -564,7 +576,7 @@ export async function desconfirmar(userId: number, agendamentoId: number) {
     throw new ErroNegocio('Só se desfazem confirmações de marcações confirmadas.');
   }
 
-  await db.update(agendamentos).set({ estado: 'marcado', decididoPor: null }).where(eq(agendamentos.id, a.ag.id));
+  await db.update(agendamentos).set({ estado: 'marcado', decididoPor: null, confirmadoEm: null, confirmadoVia: null }).where(eq(agendamentos.id, a.ag.id));
   await registarMarcacao(userId, a.ag.id, 'desconfirmar', 'Confirmação desfeita');
 }
 

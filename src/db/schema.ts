@@ -134,6 +134,9 @@ export const agendamentos = pgTable(
     duracaoMin: smallint('duracao_min').notNull(),
     estado: text('estado').notNull().default('marcado'), // marcado, confirmado, operado, cancelado
     motivoCancelamento: text('motivo_cancelamento'),
+    // confirmação com o doente: quando e por que meio (telefone, email, mensagem)
+    confirmadoEm: date('confirmado_em'),
+    confirmadoVia: text('confirmado_via'),
     // confirmação de que o doente foi operado: o que realmente aconteceu
     realizadaEm: timestamp('realizada_em', { withTimezone: true }),
     realizadaPor: integer('realizada_por').references(() => users.id, { onDelete: 'set null' }),

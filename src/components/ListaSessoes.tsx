@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   apagarSessao,
   cancelarMarcacao,
-  confirmarMarcacao,
   desconfirmarMarcacao,
   desfazerCirurgia,
   estadoSessao,
@@ -25,6 +24,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
+import ConfirmarMarcacao, { descreveConfirmacao } from './ConfirmarMarcacao';
 import { corCirurgiao } from '@/lib/cor';
 import type { DiaPassado, SessaoMapa } from '@/lib/consultas';
 import EditarEquipaMarcacao, { type AlvoEquipa } from './EditarEquipaMarcacao';
@@ -83,6 +83,7 @@ export default function ListaSessoes({
   const sessoes = useMemo(() => [...sessoesBase, ...Object.values(carregados).flat()].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), [sessoesBase, carregados]);
   const [proposta, setProposta] = useState<number | null>(propostaInicial);
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+  const [confirmarDe, setConfirmarDe] = useState<{ id: number; doente: string } | null>(null);
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
   const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
   const [operarDe, setOperarDe] = useState<AlvoEquipa | null>(null);
@@ -467,6 +468,9 @@ export default function ListaSessoes({
                                   <div className="text-xs text-muted-foreground">
                                     Proc. {a.processo} · {a.intervencao} · {a.duracaoMin} min
                                   </div>
+                                  {a.estado === 'confirmado' && a.confirmadoEm && (
+                                    <div className="text-xs text-muted-foreground">Confirmado a {descreveConfirmacao(a.confirmadoEm, a.confirmadoVia)}</div>
+                                  )}
                                   {(a.proposta.dataLimite || a.proposta.notas) && (
                                     <div className="mt-0.5 space-y-0.5 text-xs">
                                       {a.proposta.dataLimite && a.estado !== 'operado' && (() => {
@@ -537,7 +541,7 @@ export default function ListaSessoes({
                                   </Button>
                                 )}
                                 {decide && a.estado === 'marcado' && (
-                                  <Button variant="outline" size="sm" disabled={aEnviar} onClick={() => correr(() => confirmarMarcacao(a.id))}>
+                                  <Button variant="outline" size="sm" disabled={aEnviar} onClick={() => setConfirmarDe({ id: a.id, doente: a.doente })}>
                                     <Check />
                                     Confirmar
                                   </Button>
@@ -610,6 +614,7 @@ export default function ListaSessoes({
 
       <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
       <RegistarCirurgia alvo={operarDe} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} aoFechar={() => setOperarDe(null)} />
+      <ConfirmarMarcacao alvo={confirmarDe} hoje={hoje} aoFechar={() => setConfirmarDe(null)} />
       <EditarEquipaMarcacao alvo={equipaDe} equipa={equipa} aoFechar={() => setEquipaDe(null)} />
       <EditarSessao s={aEditar} equipa={equipa} anestesistas={anestesistas}aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
     </div>
