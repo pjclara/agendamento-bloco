@@ -10,6 +10,7 @@ import {
   propostaEventos,
   propostas,
   sessoes,
+  sessoesIgnoradas,
 } from '@/db/schema';
 import { exige } from './acesso';
 import { registarAlteracao, registarMarcacao } from './registo';
@@ -835,16 +836,18 @@ export async function apagarSessao(userId: number, id: number) {
   const s = await carregarSessao(id);
   await exige(userId, s.blocoId, ['coordenacao']);
 
-  if (s.modeloSessaoId) {
-    throw new ErroNegocio('Uma sessão de horário não se apaga (voltava a ser gerada). Use "Libertar" ou desative o horário.');
-  }
-
   await db.transaction(async (tx) => {
     if ((await minutosUsados(tx, id)) > 0) {
       throw new ErroNegocio('A sessão tem doentes marcados. Cancele ou retire as marcações primeiro.');
     }
 
     await tx.delete(agendamentos).where(eq(agendamentos.sessaoId, id));
+
+    // sessão de horário: lembra a data para o gerador não a recriar
+    if (s.modeloSessaoId) {
+      await tx.insert(sessoesIgnoradas).values({ modeloSessaoId: s.modeloSessaoId, data: s.data }).onConflictDoNothing();
+    }
+
     await tx.delete(sessoes).where(eq(sessoes.id, id));
   });
 
@@ -919,6 +922,15 @@ export async function gerarSessoes(
         .where(and(eq(sessoes.modeloSessaoId, m.id), eq(sessoes.data, dia)));
 
       if (existe) {
+        continue;
+      }
+
+      const [ignorada] = await db
+        .select({ id: sessoesIgnoradas.data })
+        .from(sessoesIgnoradas)
+        .where(and(eq(sessoesIgnoradas.modeloSessaoId, m.id), eq(sessoesIgnoradas.data, dia)));
+
+      if (ignorada) {
         continue;
       }
 

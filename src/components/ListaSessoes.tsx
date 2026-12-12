@@ -394,25 +394,21 @@ export default function ListaSessoes({
                                     <DropdownMenuItem onSelect={() => correr(() => estadoSessao(s.id, 'libertada'))}>Libertar sessão</DropdownMenuItem>
                                   )}
                                   {s.estado !== 'aberta' && <DropdownMenuItem onSelect={() => correr(() => estadoSessao(s.id, 'aberta'))}>Reabrir sessão</DropdownMenuItem>}
-                                  {!s.modeloSessaoId && (
-                                    <>
-                                      <DropdownMenuSeparator />
-                                      <DropdownMenuItem
-                                        className="text-destructive"
-                                        onSelect={() =>
-                                          setPedido({
-                                            titulo: 'Apagar sessão',
-                                            descricao: `Apagar a sessão de ${s.data} (${s.inicio}–${s.fim})? Não se desfaz.`,
-                                            rotulo: 'Apagar',
-                                            destrutivo: true,
-                                            acao: () => apagarSessao(s.id),
-                                          })
-                                        }
-                                      >
-                                        Apagar sessão
-                                      </DropdownMenuItem>
-                                    </>
-                                  )}
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    className="text-destructive"
+                                    onSelect={() =>
+                                      setPedido({
+                                        titulo: 'Apagar sessão',
+                                        descricao: `Apagar a sessão de ${s.data} (${s.inicio}–${s.fim})? Só é possível se não tiver doentes marcados. Não se desfaz.`,
+                                        rotulo: 'Apagar',
+                                        destrutivo: true,
+                                        acao: () => apagarSessao(s.id),
+                                      })
+                                    }
+                                  >
+                                    Apagar sessão
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             )}

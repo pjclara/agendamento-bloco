@@ -10,6 +10,7 @@ import {
   text,
   time,
   timestamp,
+  primaryKey,
   unique,
 } from 'drizzle-orm/pg-core';
 
@@ -104,6 +105,16 @@ export const modelosSessao = pgTable('modelos_sessao', {
   anestesistaId: integer('anestesista_id').references(() => users.id, { onDelete: 'set null' }),
   ativo: boolean('ativo').notNull().default(true),
 });
+
+/** Datas de sessões de horário apagadas à mão: o gerador não as volta a criar. */
+export const sessoesIgnoradas = pgTable(
+  'sessoes_ignoradas',
+  {
+    modeloSessaoId: integer('modelo_sessao_id').notNull().references(() => modelosSessao.id, { onDelete: 'cascade' }),
+    data: date('data', { mode: 'string' }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.modeloSessaoId, t.data] })],
+);
 
 export const sessoes = pgTable(
   'sessoes_operatorias',
