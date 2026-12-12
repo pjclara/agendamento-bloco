@@ -12,7 +12,7 @@ import type { LinhaOperado } from './OperadosTabela';
 
 type Pessoa = { id: number; nome: string };
 
-function Formulario({ l, equipa, anestesistas, intervencoes, aoFechar }: { l: LinhaOperado; equipa: Pessoa[]; anestesistas: Pessoa[]; intervencoes: string[]; aoFechar: () => void }) {
+function Formulario({ l, equipa, anestesistas, intervencoes, patologias, aoFechar }: { l: LinhaOperado; equipa: Pessoa[]; anestesistas: Pessoa[]; intervencoes: string[]; patologias: string[]; aoFechar: () => void }) {
   const [enviar, aEnviar] = useAcaoForm(editarCirurgia, aoFechar);
 
   const pessoa = (nome: string, rotulo: string, valor: number | null, obrigatorio: boolean, lista: Pessoa[]) => (
@@ -31,6 +31,10 @@ function Formulario({ l, equipa, anestesistas, intervencoes, aoFechar }: { l: Li
   return (
     <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-3">
       <input type="hidden" name="id" value={l.id} />
+
+      <div className="sm:col-span-3">
+        <MultiSelecao nome="patologia" rotulo="Diagnóstico" opcoes={patologias} inicial={l.patologia.split('; ')} />
+      </div>
 
       <div className="sm:col-span-3">
         <MultiSelecao nome="intervencao" rotulo="Intervenção realizada" opcoes={intervencoes} inicial={l.intervencao.split('; ')} />
@@ -59,22 +63,24 @@ export default function EditarCirurgia({
   equipa,
   anestesistas,
   intervencoes,
+  patologias,
   aoFechar,
 }: {
   alvo: LinhaOperado | null;
   equipa: Pessoa[];
   anestesistas: Pessoa[];
   intervencoes: string[];
+  patologias: string[];
   aoFechar: () => void;
 }) {
   return (
     <Dialog open={!!alvo} onOpenChange={(a) => !a && aoFechar()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Editar cirurgia</DialogTitle>
+          <DialogTitle>Editar cirurgia e diagnóstico</DialogTitle>
           <DialogDescription>{alvo?.doente}</DialogDescription>
         </DialogHeader>
-        {alvo && <Formulario key={alvo.id} l={alvo} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} aoFechar={aoFechar} />}
+        {alvo && <Formulario key={alvo.id} l={alvo} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} patologias={patologias} aoFechar={aoFechar} />}
       </DialogContent>
     </Dialog>
   );

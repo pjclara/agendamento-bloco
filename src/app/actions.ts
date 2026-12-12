@@ -131,6 +131,7 @@ async function editarCirurgia_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr(
     (uid) =>
       dom.editarCirurgia(uid, inteiro(f, 'id'), {
+        patologias: f.getAll('patologia').map(String),
         intervencoes: f.getAll('intervencao').map(String),
         cirurgiaoId: inteiro(f, 'cirurgiao_id'),
         ajudanteId: inteiroOuNulo(f, 'ajudante_id'),

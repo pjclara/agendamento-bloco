@@ -439,7 +439,7 @@ export async function confirmar(userId: number, agendamentoId: number, data: str
 }
 
 /** O que realmente aconteceu na cirurgia. */
-export type CirurgiaRealizada = { intervencoes: string[]; cirurgiaoId: number; ajudanteId: number | null; anestesistaId: number | null };
+export type CirurgiaRealizada = { intervencoes: string[]; cirurgiaoId: number; ajudanteId: number | null; anestesistaId: number | null; patologias?: string[] };
 
 async function exigeGestaoDaCirurgia(userId: number, a: Awaited<ReturnType<typeof carregarAgendamento>>) {
   const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao', 'secretariado']);
@@ -464,6 +464,12 @@ export async function editarCirurgia(userId: number, agendamentoId: number, d: C
     throw new ErroNegocio('Indique a intervenção realizada.');
   }
 
+  const patologias = limpar(d.patologias ?? []);
+
+  if (patologias.length === 0) {
+    throw new ErroNegocio('Indique o diagnóstico.');
+  }
+
   const equipa = [d.cirurgiaoId, d.ajudanteId, d.anestesistaId].filter((x): x is number => !!x);
   const membros = await db
     .select({ id: blocoUtilizador.userId })
@@ -475,6 +481,8 @@ export async function editarCirurgia(userId: number, agendamentoId: number, d: C
   }
 
   await db.transaction(async (tx) => {
+    await tx.update(propostas).set({ patologia: patologias.join('; ') }).where(eq(propostas.id, a.proposta.id));
+    await tx.insert(opcoesClinicas).values(patologias.map((nome) => ({ tipo: 'patologia', nome }))).onConflictDoNothing();
     await tx
       .update(agendamentos)
       .set({ intervencaoRealizada: intervencoes.join('; '), cirurgiaoRealId: d.cirurgiaoId, ajudanteRealId: d.ajudanteId, anestesistaRealId: d.anestesistaId })

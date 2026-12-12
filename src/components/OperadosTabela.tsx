@@ -38,12 +38,14 @@ export default function OperadosTabela({
   equipa = [],
   anestesistas = [],
   intervencoes = [],
+  patologias = [],
 }: {
   linhas: LinhaOperado[];
   podeEditar?: boolean;
   equipa?: Pessoa[];
   anestesistas?: Pessoa[];
   intervencoes?: string[];
+  patologias?: string[];
 }) {
   const [aEditar, setAEditar] = useState<LinhaOperado | null>(null);
   // a permissão final (cirurgião responsável) é validada no servidor
@@ -224,7 +226,7 @@ export default function OperadosTabela({
         </>
       )}
 
-      <EditarCirurgia alvo={aEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} aoFechar={() => setAEditar(null)} />
+      <EditarCirurgia alvo={aEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} patologias={patologias} aoFechar={() => setAEditar(null)} />
     </Card>
   );
 }

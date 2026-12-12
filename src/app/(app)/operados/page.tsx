@@ -75,7 +75,7 @@ export default async function Operados({ searchParams }: { searchParams: Promise
         </form>
       </Card>
 
-      <OperadosTabela linhas={linhas} podeEditar={podeEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} />
+      <OperadosTabela linhas={linhas} podeEditar={podeEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} patologias={opcoes.patologias} />
     </>
   );
 }
