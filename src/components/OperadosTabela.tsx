@@ -17,6 +17,7 @@ export type LinhaOperado = {
   doente: string;
   processo: string;
   patologia: string;
+  origem: string;
   intervencao: string;
   diferente: boolean;
   cirurgiaoId: number | null;
@@ -58,17 +59,20 @@ export default function OperadosTabela({
     );
   const [q, setQ] = useState('');
   const [cirurgiao, setCirurgiao] = useState('');
+  const [origem, setOrigem] = useState('');
   const [pagina, setPagina] = useState(0);
 
   const cirurgioes = useMemo(() => [...new Set(linhas.map((l) => l.cirurgiao).filter((x): x is string => !!x))].sort(), [linhas]);
+
+  const origens = useMemo(() => [...new Set(linhas.map((l) => l.origem).filter(Boolean))].sort(), [linhas]);
 
   const filtradas = useMemo(() => {
     const t = q.trim().toLowerCase();
 
     return linhas.filter(
-      (l) => (!cirurgiao || l.cirurgiao === cirurgiao) && (!t || [l.doente, l.processo, l.intervencao, l.patologia].some((v) => v.toLowerCase().includes(t))),
+      (l) => (!cirurgiao || l.cirurgiao === cirurgiao) && (!origem || l.origem === origem) && (!t || [l.doente, l.processo, l.intervencao, l.patologia].some((v) => v.toLowerCase().includes(t))),
     );
-  }, [linhas, q, cirurgiao]);
+  }, [linhas, q, cirurgiao, origem]);
 
   const paginas = Math.max(1, Math.ceil(filtradas.length / POR_PAGINA));
   const atual = Math.min(pagina, paginas - 1);
@@ -100,13 +104,27 @@ export default function OperadosTabela({
             <option key={c}>{c}</option>
           ))}
         </Select>
-        {(q || cirurgiao) && (
+        <Select
+          aria-label="Filtrar por origem"
+          value={origem}
+          onChange={(e) => {
+            setOrigem(e.target.value);
+            setPagina(0);
+          }}
+        >
+          <option value="">Todas as origens</option>
+          {origens.map((o) => (
+            <option key={o}>{o}</option>
+          ))}
+        </Select>
+        {(q || cirurgiao || origem) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setQ('');
               setCirurgiao('');
+              setOrigem('');
             }}
           >
             Limpar filtros
