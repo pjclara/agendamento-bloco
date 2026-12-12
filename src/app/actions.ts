@@ -127,6 +127,19 @@ async function registarCirurgia_(_: Resultado, f: FormData): Promise<Resultado> 
   ['/mapa', '/lista', '/operados']);
 }
 
+async function editarCirurgia_(_: Resultado, f: FormData): Promise<Resultado> {
+  return correr(
+    (uid) =>
+      dom.editarCirurgia(uid, inteiro(f, 'id'), {
+        intervencoes: f.getAll('intervencao').map(String),
+        cirurgiaoId: inteiro(f, 'cirurgiao_id'),
+        ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
+        anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
+      }),
+    ['/mapa', '/lista', '/operados'],
+  );
+}
+
 async function desfazerCirurgia_(agendamentoId: number) {
   return correr((uid) => dom.desfazerCirurgia(uid, agendamentoId), ['/mapa', '/lista', '/operados']);
 }
@@ -476,6 +489,10 @@ export async function desconfirmarMarcacao(...a: Parameters<typeof desconfirmarM
 
 export async function registarCirurgia(...a: Parameters<typeof registarCirurgia_>) {
   return sucesso(await registarCirurgia_(...a), 'Cirurgia registada: o doente saiu da lista de espera.');
+}
+
+export async function editarCirurgia(...a: Parameters<typeof editarCirurgia_>) {
+  return sucesso(await editarCirurgia_(...a), 'Registo da cirurgia guardado.');
 }
 
 export async function desfazerCirurgia(...a: Parameters<typeof desfazerCirurgia_>) {

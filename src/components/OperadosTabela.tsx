@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardCheck, SearchX, Syringe, UserRound } from 'lucide-react';
+import { ClipboardCheck, Pencil, SearchX, Syringe, UserRound } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { corCirurgiao } from '@/lib/cor';
+import EditarCirurgia from './EditarCirurgia';
 
 export type LinhaOperado = {
   id: number;
@@ -20,6 +21,8 @@ export type LinhaOperado = {
   diferente: boolean;
   cirurgiaoId: number | null;
   cirurgiao: string | null;
+  ajudanteId: number | null;
+  anestesistaId: number | null;
   ajudante: string | null;
   anestesista: string | null;
 };
@@ -27,7 +30,30 @@ export type LinhaOperado = {
 const POR_PAGINA = 20;
 const dataPt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
+type Pessoa = { id: number; nome: string };
+
+export default function OperadosTabela({
+  linhas,
+  podeEditar = false,
+  equipa = [],
+  anestesistas = [],
+  intervencoes = [],
+}: {
+  linhas: LinhaOperado[];
+  podeEditar?: boolean;
+  equipa?: Pessoa[];
+  anestesistas?: Pessoa[];
+  intervencoes?: string[];
+}) {
+  const [aEditar, setAEditar] = useState<LinhaOperado | null>(null);
+  // a permissão final (cirurgião responsável) é validada no servidor
+  const botao = (l: LinhaOperado) =>
+    podeEditar && (
+      <Button variant="ghost" size="sm" onClick={() => setAEditar(l)}>
+        <Pencil />
+        Editar
+      </Button>
+    );
   const [q, setQ] = useState('');
   const [cirurgiao, setCirurgiao] = useState('');
   const [pagina, setPagina] = useState(0);
@@ -107,6 +133,7 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                   <th className="px-4 py-2.5">Doente</th>
                   <th className="px-4 py-2.5">Intervenção realizada</th>
                   <th className="px-4 py-2.5">Equipa</th>
+                  {podeEditar && <th className="px-4 py-2.5" />}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -148,6 +175,7 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                         )}
                       </div>
                     </td>
+                    {podeEditar && <td className="px-4 py-3 text-right">{botao(l)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -170,6 +198,7 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
                   {l.ajudante && ` · aj. ${l.ajudante}`}
                   {l.anestesista && ` · anest. ${l.anestesista}`}
                 </p>
+                {botao(l)}
               </li>
             ))}
           </ul>
@@ -194,6 +223,8 @@ export default function OperadosTabela({ linhas }: { linhas: LinhaOperado[] }) {
           )}
         </>
       )}
+
+      <EditarCirurgia alvo={aEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} aoFechar={() => setAEditar(null)} />
     </Card>
   );
 }

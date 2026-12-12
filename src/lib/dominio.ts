@@ -444,9 +444,46 @@ export type CirurgiaRealizada = { intervencoes: string[]; cirurgiaoId: number; a
 async function exigeGestaoDaCirurgia(userId: number, a: Awaited<ReturnType<typeof carregarAgendamento>>) {
   const perfil = await exige(userId, a.sessao.blocoId, ['cirurgiao', 'coordenacao', 'secretariado']);
 
-  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId && a.ag.cirurgiaoId !== userId) {
+  if (perfil === 'cirurgiao' && a.ag.marcadoPor !== userId && a.proposta.cirurgiaoId !== userId && a.ag.cirurgiaoId !== userId && a.ag.cirurgiaoRealId !== userId) {
     throw new ErroNegocio('Só o cirurgião do doente pode registar a cirurgia.');
   }
+}
+
+/** Corrige o registo de um doente já operado (intervenção e equipa), sem mexer no estado. */
+export async function editarCirurgia(userId: number, agendamentoId: number, d: CirurgiaRealizada) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exigeGestaoDaCirurgia(userId, a);
+
+  if (a.ag.estado !== 'operado') {
+    throw new ErroNegocio('Só se editam doentes já registados como operados.');
+  }
+
+  const intervencoes = limpar(d.intervencoes);
+
+  if (intervencoes.length === 0) {
+    throw new ErroNegocio('Indique a intervenção realizada.');
+  }
+
+  const equipa = [d.cirurgiaoId, d.ajudanteId, d.anestesistaId].filter((x): x is number => !!x);
+  const membros = await db
+    .select({ id: blocoUtilizador.userId })
+    .from(blocoUtilizador)
+    .where(and(eq(blocoUtilizador.blocoId, a.sessao.blocoId), inArray(blocoUtilizador.userId, equipa)));
+
+  if (new Set(membros.map((m) => m.id)).size !== new Set(equipa).size) {
+    throw new ErroNegocio('A equipa escolhida tem de pertencer ao bloco.');
+  }
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(agendamentos)
+      .set({ intervencaoRealizada: intervencoes.join('; '), cirurgiaoRealId: d.cirurgiaoId, ajudanteRealId: d.ajudanteId, anestesistaRealId: d.anestesistaId })
+      .where(eq(agendamentos.id, a.ag.id));
+
+    await tx.insert(opcoesClinicas).values(intervencoes.map((nome) => ({ tipo: 'intervencao', nome }))).onConflictDoNothing();
+  });
+
+  await registarMarcacao(userId, a.ag.id, 'editar_operado', `Registo da cirurgia editado (${intervencoes.join('; ')})`);
 }
 
 /**

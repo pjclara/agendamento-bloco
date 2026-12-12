@@ -1,0 +1,81 @@
+'use client';
+
+import { LoaderCircle } from 'lucide-react';
+import { editarCirurgia } from '@/app/actions';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Field } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
+import MultiSelecao from './MultiSelecao';
+import { useAcaoForm } from './useAcaoForm';
+import type { LinhaOperado } from './OperadosTabela';
+
+type Pessoa = { id: number; nome: string };
+
+function Formulario({ l, equipa, anestesistas, intervencoes, aoFechar }: { l: LinhaOperado; equipa: Pessoa[]; anestesistas: Pessoa[]; intervencoes: string[]; aoFechar: () => void }) {
+  const [enviar, aEnviar] = useAcaoForm(editarCirurgia, aoFechar);
+
+  const pessoa = (nome: string, rotulo: string, valor: number | null, obrigatorio: boolean, lista: Pessoa[]) => (
+    <Field rotulo={rotulo}>
+      <Select name={nome} required={obrigatorio} defaultValue={valor ?? ''} className="w-full">
+        {!obrigatorio && <option value="">—</option>}
+        {lista.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.nome}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  );
+
+  return (
+    <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-3">
+      <input type="hidden" name="id" value={l.id} />
+
+      <div className="sm:col-span-3">
+        <MultiSelecao nome="intervencao" rotulo="Intervenção realizada" opcoes={intervencoes} inicial={l.intervencao.split('; ')} />
+      </div>
+
+      {pessoa('cirurgiao_id', 'Cirurgião', l.cirurgiaoId, true, equipa)}
+      {pessoa('ajudante_id', 'Ajudante', l.ajudanteId, false, equipa)}
+      {pessoa('anestesista_id', 'Anestesista', l.anestesistaId, false, anestesistas)}
+
+      <div className="flex justify-end gap-2 sm:col-span-3">
+        <Button type="button" variant="outline" onClick={aoFechar}>
+          Cancelar
+        </Button>
+        <Button disabled={aEnviar}>
+          {aEnviar && <LoaderCircle className="animate-spin" />}
+          Guardar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Janela para corrigir a intervenção e a equipa de um doente já operado. */
+export default function EditarCirurgia({
+  alvo,
+  equipa,
+  anestesistas,
+  intervencoes,
+  aoFechar,
+}: {
+  alvo: LinhaOperado | null;
+  equipa: Pessoa[];
+  anestesistas: Pessoa[];
+  intervencoes: string[];
+  aoFechar: () => void;
+}) {
+  return (
+    <Dialog open={!!alvo} onOpenChange={(a) => !a && aoFechar()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Editar cirurgia</DialogTitle>
+          <DialogDescription>{alvo?.doente}</DialogDescription>
+        </DialogHeader>
+        {alvo && <Formulario key={alvo.id} l={alvo} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} aoFechar={aoFechar} />}
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -31,6 +31,7 @@ const ACAO: Record<string, string> = {
   ordem: 'Ordem do dia',
   operado: 'Operado',
   desfazer_operado: 'Operado desfeito',
+  editar_operado: 'Operado editado',
   sessao_criada: 'Sessão criada',
   sessao_editada: 'Sessão editada',
   sessao_apagada: 'Sessão apagada',

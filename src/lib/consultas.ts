@@ -369,6 +369,8 @@ export async function listaOperados(blocoId: number, de: string, ate: string) {
       intervencaoRealizada: agendamentos.intervencaoRealizada,
       cirurgiaoId: agendamentos.cirurgiaoRealId,
       cirurgiao: rcir.nome,
+      ajudanteId: agendamentos.ajudanteRealId,
+      anestesistaId: agendamentos.anestesistaRealId,
       ajudante: raju.nome,
       anestesista: rane.nome,
       registadaEm: agendamentos.realizadaEm,
@@ -393,6 +395,8 @@ export async function listaOperados(blocoId: number, de: string, ate: string) {
     diferente: !!l.intervencaoRealizada && l.intervencaoRealizada !== l.intervencaoProposta,
     cirurgiaoId: l.cirurgiaoId,
     cirurgiao: l.cirurgiao,
+    ajudanteId: l.ajudanteId,
+    anestesistaId: l.anestesistaId,
     ajudante: l.ajudante,
     anestesista: l.anestesista,
   }));

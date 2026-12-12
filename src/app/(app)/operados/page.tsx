@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
-import { listaOperados } from '@/lib/consultas';
+import { anestesistasDoBloco, equipaDoBloco, listaOperados, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { diasEntre, hoje, somarDias } from '@/lib/util';
 
@@ -28,7 +28,8 @@ export default async function Operados({ searchParams }: { searchParams: Promise
     de = somarDias(ate, -MAX_DIAS);
   }
 
-  const linhas = await listaOperados(bloco.id, de, ate);
+  const [linhas, equipa, anestesistas, opcoes] = await Promise.all([listaOperados(bloco.id, de, ate), equipaDoBloco(bloco.id), anestesistasDoBloco(bloco.id), opcoesDoCatalogo()]);
+  const podeEditar = ['cirurgiao', 'coordenacao', 'secretariado', 'admin'].includes(bloco.perfil);
   const diasComCirurgias = new Set(linhas.map((l) => l.data)).size;
   const media = diasComCirurgias ? (linhas.length / diasComCirurgias).toFixed(1).replace('.', ',') : '0';
   const cirurgioes = new Set(linhas.map((l) => l.cirurgiao).filter(Boolean)).size;
@@ -74,7 +75,7 @@ export default async function Operados({ searchParams }: { searchParams: Promise
         </form>
       </Card>
 
-      <OperadosTabela linhas={linhas} />
+      <OperadosTabela linhas={linhas} podeEditar={podeEditar} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} />
     </>
   );
 }
