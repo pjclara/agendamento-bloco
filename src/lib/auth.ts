@@ -7,7 +7,8 @@ import { db } from '@/db';
 import { users } from '@/db/schema';
 
 const COOKIE = 'sessao';
-const DURACAO_S = 8 * 3600;
+// sessão longa (90 dias) para não pedir login de novo, sobretudo na app instalada no telemóvel
+const DURACAO_S = 90 * 24 * 3600;
 
 const chave = () => new TextEncoder().encode(process.env.AUTH_SECRET);
 
