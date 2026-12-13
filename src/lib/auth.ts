@@ -1,14 +1,16 @@
 import bcrypt from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 import { SignJWT, jwtVerify } from 'jose';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
 import { users } from '@/db/schema';
 
 const COOKIE = 'sessao';
-// sessão longa (90 dias) para não pedir login de novo, sobretudo na app instalada no telemóvel
-const DURACAO_S = 90 * 24 * 3600;
+// computador: termina após 15 min de inatividade (o proxy renova o token a cada pedido) ou ao fechar o browser (cookie sem maxAge)
+const DURACAO_S = 15 * 60;
+// telemóvel: sessão longa (90 dias) para não pedir login de novo na app instalada
+const DURACAO_MOVEL_S = 90 * 24 * 3600;
 
 const chave = () => new TextEncoder().encode(process.env.AUTH_SECRET);
 
@@ -25,10 +27,12 @@ export async function iniciarSessao(email: string, palavraPasse: string): Promis
     return false;
   }
 
-  const token = await new SignJWT({ uid: u.id })
+  const movel = /Mobi|Android|iPhone|iPad/i.test((await headers()).get('user-agent') ?? '');
+  const duracao = movel ? DURACAO_MOVEL_S : DURACAO_S;
+  const token = await new SignJWT({ uid: u.id, m: movel })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${DURACAO_S}s`)
+    .setExpirationTime(`${duracao}s`)
     .sign(chave());
 
   (await cookies()).set(COOKIE, token, {
@@ -36,7 +40,7 @@ export async function iniciarSessao(email: string, palavraPasse: string): Promis
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
     path: '/',
-    maxAge: DURACAO_S,
+    ...(movel ? { maxAge: DURACAO_MOVEL_S } : {}),
   });
 
   return true;
