@@ -1,14 +1,17 @@
 'use client';
 
-import { CalendarDays, ExternalLink, Stethoscope } from 'lucide-react';
+import { CalendarDays, Check, ExternalLink, Stethoscope, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/cn';
 import { somarDias } from '@/lib/util';
+import CancelarMarcacao from './CancelarMarcacao';
+import ConfirmarMarcacao from './ConfirmarMarcacao';
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
@@ -28,7 +31,7 @@ export type SessaoDia = {
   doentes: number;
   duracaoSessaoMin: number;
   duracaoUsadaMin: number;
-  lista: { doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number }[];
+  lista: { id: number; doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number }[];
 };
 
 const extenso = (data: string) => new Date(data + 'T12:00:00').toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -41,6 +44,7 @@ export default function CalendarioMensal({
   semanas,
   hoje,
   blocoId,
+  podeDecidir,
 }: {
   sessoes: SessaoDia[];
   mes: string;
@@ -48,8 +52,12 @@ export default function CalendarioMensal({
   semanas: number;
   hoje: string;
   blocoId: number;
+  /** secretariado, coordenação ou admin: podem confirmar e cancelar */
+  podeDecidir: boolean;
 }) {
   const [dia, setDia] = useState<string | null>(null);
+  const [confirmarDe, setConfirmarDe] = useState<{ id: number; doente: string } | null>(null);
+  const [cancelarDe, setCancelarDe] = useState<{ id: number; doente: string } | null>(null);
   const doMes = sessoes.filter((s) => s.data.startsWith(mes));
   const diasComSessoes = [...new Set(doMes.map((s) => s.data))];
   const doDia = dia ? sessoes.filter((s) => s.data === dia) : [];
@@ -176,11 +184,26 @@ export default function CalendarioMensal({
                           <div className="flex items-center gap-2">
                             <span className="truncate font-medium">{d.doente}</span>
                             {d.estado === 'operado' && <Badge variant="outline">operado</Badge>}
+                            {d.estado === 'confirmado' && <Badge variant="success">confirmado</Badge>}
                           </div>
                           <div className="text-xs text-muted-foreground">
                             Proc. {d.processo} · {d.intervencao} · {d.duracaoMin} min
                           </div>
                         </div>
+                        {podeDecidir && d.estado !== 'operado' && (
+                          <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                            {d.estado === 'marcado' && (
+                              <Button variant="outline" size="sm" onClick={() => setConfirmarDe({ id: d.id, doente: d.doente })}>
+                                <Check />
+                                Confirmar
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setCancelarDe({ id: d.id, doente: d.doente })}>
+                              <X />
+                              Cancelar
+                            </Button>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -199,6 +222,9 @@ export default function CalendarioMensal({
           </div>
         </DialogContent>
       </Dialog>
+
+      <ConfirmarMarcacao alvo={confirmarDe} hoje={hoje} aoFechar={() => setConfirmarDe(null)} />
+      <CancelarMarcacao alvo={cancelarDe} aoFechar={() => setCancelarDe(null)} />
     </>
   );
 }

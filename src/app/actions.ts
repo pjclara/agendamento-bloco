@@ -170,15 +170,15 @@ async function retirarMarcacao_(agendamentoId: number) {
 }
 
 async function confirmarMarcacao_(_: Resultado, f: FormData): Promise<Resultado> {
-  return correr((uid) => dom.confirmar(uid, inteiro(f, 'id'), texto(f, 'data'), texto(f, 'via')));
+  return correr((uid) => dom.confirmar(uid, inteiro(f, 'id'), texto(f, 'data'), texto(f, 'via')), ['/mapa', '/mapa/mensal', '/lista']);
 }
 
-async function cancelarMarcacao_(agendamentoId: number, motivo: string) {
+async function cancelarMarcacao_(agendamentoId: number, motivo: string, voltarLista = true) {
   if (!motivo.trim()) {
     return { erro: 'Indique o motivo do cancelamento.' };
   }
 
-  return correr((uid) => dom.cancelar(uid, agendamentoId, motivo.trim()));
+  return correr((uid) => dom.cancelar(uid, agendamentoId, motivo.trim(), voltarLista), ['/mapa', '/mapa/mensal', '/lista']);
 }
 
 async function removerDaLista_(propostaId: number, motivo: string) {

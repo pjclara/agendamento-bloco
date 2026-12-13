@@ -626,8 +626,8 @@ export async function desconfirmar(userId: number, agendamentoId: number) {
   await registarMarcacao(userId, a.ag.id, 'desconfirmar', 'Confirmação desfeita');
 }
 
-/** A secretária cancela: o doente volta à lista e o cirurgião é avisado na app. */
-export async function cancelar(userId: number, agendamentoId: number, motivo: string) {
+/** A secretária cancela: o cirurgião é avisado na app e o doente volta à lista (ou sai dela, se `voltarLista` for falso). */
+export async function cancelar(userId: number, agendamentoId: number, motivo: string, voltarLista = true) {
   const a = await carregarAgendamento(agendamentoId);
   await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
 
@@ -647,8 +647,9 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
       .set({ estado: 'cancelado', motivoCancelamento: motivo, decididoPor: userId })
       .where(eq(agendamentos.id, a.ag.id));
 
-    await tx.update(propostas).set({ estado: 'em_lista' }).where(eq(propostas.id, a.proposta.id));
-    await evento(tx, a.proposta.id, 'agendada', 'em_lista', userId, `Marcação cancelada: ${motivo}`);
+    const novoEstado = voltarLista ? 'em_lista' : 'retirada';
+    await tx.update(propostas).set({ estado: novoEstado }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, 'agendada', novoEstado, userId, `Marcação cancelada${voltarLista ? '' : ' (fora da lista de espera)'}: ${motivo}`);
 
     await tx.insert(avisos).values({
       userId: a.proposta.cirurgiaoId,
@@ -664,7 +665,7 @@ export async function cancelar(userId: number, agendamentoId: number, motivo: st
     });
   });
 
-  await registarMarcacao(userId, a.ag.id, 'cancelar', `Marcação cancelada (${motivo})`);
+  await registarMarcacao(userId, a.ag.id, 'cancelar', `Marcação cancelada (${motivo})${voltarLista ? '' : ' · não volta à lista de espera'}`);
 }
 
 /** Coordenação, admin de bloco, ou o cirurgião da proposta (o secretariado não edita nem remove doentes). */

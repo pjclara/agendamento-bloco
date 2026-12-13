@@ -309,6 +309,7 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
   const marcacoes = ids.length
     ? await db
         .select({
+          id: agendamentos.id,
           sessaoId: agendamentos.sessaoId,
           duracaoMin: agendamentos.duracaoMin,
           estado: agendamentos.estado,
@@ -336,7 +337,7 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
       doentes: dela.length,
       duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
       duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
-      lista: dela.map((m) => ({ doente: m.doente, processo: m.processo, intervencao: m.intervencao, estado: m.estado, duracaoMin: m.duracaoMin })),
+      lista: dela.map((m) => ({ id: m.id, doente: m.doente, processo: m.processo, intervencao: m.intervencao, estado: m.estado, duracaoMin: m.duracaoMin })),
     };
   });
 }

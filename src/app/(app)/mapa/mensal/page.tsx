@@ -58,7 +58,7 @@ export default async function MapaMensal({ searchParams }: { searchParams: Promi
         </Button>
       </PageHeader>
 
-      <CalendarioMensal sessoes={sessoes} mes={mes} inicioGrelha={inicioGrelha} semanas={semanas} hoje={hojeStr} blocoId={bloco.id} />
+      <CalendarioMensal sessoes={sessoes} mes={mes} inicioGrelha={inicioGrelha} semanas={semanas} hoje={hojeStr} blocoId={bloco.id} podeDecidir={['admin', 'coordenacao', 'secretariado'].includes(bloco.perfil)} />
     </>
   );
 }
