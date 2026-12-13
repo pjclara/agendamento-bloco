@@ -4,7 +4,6 @@ import { ArrowRightLeft, CalendarX, Users, ChevronDown, ChevronUp, GripVertical,
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   apagarSessao,
-  cancelarMarcacao,
   desconfirmarMarcacao,
   desfazerCirurgia,
   estadoSessao,
@@ -24,6 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/select';
 import { cn } from '@/lib/cn';
+import CancelarMarcacao from './CancelarMarcacao';
 import ConfirmarMarcacao, { descreveConfirmacao } from './ConfirmarMarcacao';
 import { corCirurgiao } from '@/lib/cor';
 import type { DiaPassado, SessaoMapa } from '@/lib/consultas';
@@ -83,6 +83,7 @@ export default function ListaSessoes({
   const sessoes = useMemo(() => [...sessoesBase, ...Object.values(carregados).flat()].sort((a, b) => (a.data + a.inicio).localeCompare(b.data + b.inicio)), [sessoesBase, carregados]);
   const [proposta, setProposta] = useState<number | null>(propostaInicial);
   const [pedido, setPedido] = useState<PedidoConfirmacao | null>(null);
+  const [cancelarDe, setCancelarDe] = useState<{ id: number; doente: string } | null>(null);
   const [confirmarDe, setConfirmarDe] = useState<{ id: number; doente: string } | null>(null);
   const [aEditar, setAEditar] = useState<SessaoMapa | null>(null);
   const [equipaDe, setEquipaDe] = useState<AlvoEquipa | null>(null);
@@ -557,16 +558,7 @@ export default function ListaSessoes({
                                     variant="ghost"
                                     size="sm"
                                     className="text-destructive hover:text-destructive"
-                                    onClick={() =>
-                                      setPedido({
-                                        titulo: 'Cancelar marcação',
-                                        descricao: `${a.doente} volta à lista de espera e o cirurgião é avisado.`,
-                                        pedeMotivo: true,
-                                        rotulo: 'Cancelar marcação',
-                                        destrutivo: true,
-                                        acao: (motivo) => cancelarMarcacao(a.id, motivo),
-                                      })
-                                    }
+                                    onClick={() => setCancelarDe({ id: a.id, doente: a.doente })}
                                   >
                                     <X />
                                     Cancelar
@@ -610,6 +602,7 @@ export default function ListaSessoes({
 
       <ConfirmarDialogo pedido={pedido} aoFechar={() => setPedido(null)} />
       <RegistarCirurgia alvo={operarDe} equipa={equipa} anestesistas={anestesistas} intervencoes={opcoes.intervencoes} aoFechar={() => setOperarDe(null)} />
+      <CancelarMarcacao alvo={cancelarDe} aoFechar={() => setCancelarDe(null)} />
       <ConfirmarMarcacao alvo={confirmarDe} hoje={hoje} aoFechar={() => setConfirmarDe(null)} />
       <EditarEquipaMarcacao alvo={equipaDe} equipa={equipa} aoFechar={() => setEquipaDe(null)} />
       <EditarSessao s={aEditar} equipa={equipa} anestesistas={anestesistas}aberto={!!aEditar} aoFechar={() => setAEditar(null)} />
