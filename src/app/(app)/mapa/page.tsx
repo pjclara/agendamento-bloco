@@ -2,6 +2,7 @@ import { Filter } from 'lucide-react';
 import Link from 'next/link';
 import ListaSessoes from '@/components/ListaSessoes';
 import NovaSessao from '@/components/NovaSessao';
+import PermissaoNegada from '@/components/PermissaoNegada';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -23,6 +24,10 @@ export default async function Sessoes({
 
   if (!bloco) {
     return null;
+  }
+
+  if (bloco.perfil === 'secretariado') {
+    return <PermissaoNegada descricao="O secretariado trabalha no mapa mensal." />;
   }
 
   const de = sp.de && DATA.test(sp.de) ? sp.de : hoje();

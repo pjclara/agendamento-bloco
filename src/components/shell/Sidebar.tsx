@@ -9,6 +9,7 @@ export default function Sidebar({
   caminho,
   consulta,
   gere,
+  secretariado,
   admin,
   temBloco,
   colapsada,
@@ -19,6 +20,7 @@ export default function Sidebar({
   caminho: string;
   consulta: string;
   gere: boolean;
+  secretariado: boolean;
   admin: boolean;
   temBloco: boolean;
   colapsada: boolean;
@@ -52,7 +54,7 @@ export default function Sidebar({
 
       <nav aria-label="Navegação principal" className="flex-1 space-y-5 overflow-y-auto p-3">
         {GRUPOS.map((g) => {
-          const itens = g.itens.filter((i) => (i.admin ? admin : true) && (i.gere ? gere : true) && (temBloco || i.semBloco));
+          const itens = g.itens.filter((i) => (i.admin ? admin : true) && (i.gere ? gere : true) && !(i.semSecretariado && secretariado) && (temBloco || i.semBloco));
 
           if (itens.length === 0) {
             return null;

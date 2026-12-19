@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, Check, ExternalLink, Stethoscope, X } from 'lucide-react';
+import { CalendarDays, Check, ExternalLink, FileText, Stethoscope, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -9,8 +9,10 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/cn';
+import { abrirPdfDia } from '@/lib/pdfDia';
 import { somarDias } from '@/lib/util';
 import CancelarMarcacao from './CancelarMarcacao';
+import NotasMarcacao from './NotasMarcacao';
 import ConfirmarMarcacao from './ConfirmarMarcacao';
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -31,7 +33,7 @@ export type SessaoDia = {
   doentes: number;
   duracaoSessaoMin: number;
   duracaoUsadaMin: number;
-  lista: { id: number; doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number }[];
+  lista: { id: number; doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number; notas: string | null }[];
 };
 
 const extenso = (data: string) => new Date(data + 'T12:00:00').toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -45,6 +47,7 @@ export default function CalendarioMensal({
   hoje,
   blocoId,
   podeDecidir,
+  soMapaMensal = false,
 }: {
   sessoes: SessaoDia[];
   mes: string;
@@ -54,6 +57,8 @@ export default function CalendarioMensal({
   blocoId: number;
   /** secretariado, coordenação ou admin: podem confirmar e cancelar */
   podeDecidir: boolean;
+  /** secretariado: sem acesso à página Sessões */
+  soMapaMensal?: boolean;
 }) {
   const [dia, setDia] = useState<string | null>(null);
   const [confirmarDe, setConfirmarDe] = useState<{ id: number; doente: string } | null>(null);
@@ -189,6 +194,7 @@ export default function CalendarioMensal({
                           <div className="text-xs text-muted-foreground">
                             Proc. {d.processo} · {d.intervencao} · {d.duracaoMin} min
                           </div>
+                          {podeDecidir ? <NotasMarcacao key={`${d.id}-${d.notas ?? ''}`} id={d.id} notas={d.notas} /> : d.notas && <p className="mt-1 whitespace-pre-line text-xs">{d.notas}</p>}
                         </div>
                         {podeDecidir && d.estado !== 'operado' && (
                           <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -212,11 +218,17 @@ export default function CalendarioMensal({
             ))}
 
             {dia && doDia.length > 0 && (
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <Button variant="outline" size="sm" onClick={() => abrirPdfDia(dia, doDia)}>
+                  <FileText />
+                  PDF do dia
+                </Button>
+                {!soMapaMensal && (
                 <Link href={ligacao(dia)} className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline">
                   Abrir em Sessões para gerir
                   <ExternalLink className="size-3.5" />
                 </Link>
+                )}
               </div>
             )}
           </div>

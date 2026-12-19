@@ -1,13 +1,13 @@
 import { Building2, CalendarDays, ClipboardCheck, History, CalendarRange, Clock, ListChecks, ListTree, type LucideIcon, UserCog } from 'lucide-react';
 
-export type ItemNav = { href: string; rotulo: string; icone: LucideIcon; /** só com este perfil de bloco */ gere?: boolean; /** só administrador */ admin?: boolean; semBloco?: boolean };
+export type ItemNav = { href: string; rotulo: string; icone: LucideIcon; /** só com este perfil de bloco */ gere?: boolean; /** só administrador */ admin?: boolean; semBloco?: boolean; /** escondido ao secretariado */ semSecretariado?: boolean };
 
 export const GRUPOS: { titulo: string; itens: ItemNav[] }[] = [
   {
     titulo: 'Agendamento',
     itens: [
       { href: '/lista', rotulo: 'Lista de espera', icone: ListChecks },
-      { href: '/mapa', rotulo: 'Sessões', icone: CalendarDays },
+      { href: '/mapa', rotulo: 'Sessões', icone: CalendarDays, semSecretariado: true },
       { href: '/mapa/mensal', rotulo: 'Mapa mensal', icone: CalendarRange },
       { href: '/operados', rotulo: 'Operados', icone: ClipboardCheck },
       { href: '/horarios', rotulo: 'Horários', icone: Clock, gere: true },

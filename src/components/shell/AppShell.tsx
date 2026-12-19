@@ -28,6 +28,7 @@ export default function AppShell({
 
   const bloco = blocos.find((b) => String(b.id) === params.get('bloco')) ?? blocos[0];
   const consulta = bloco ? `?bloco=${bloco.id}` : '';
+  const secretariado = bloco?.perfil === 'secretariado';
   const gere = !!bloco && ['coordenacao', 'admin'].includes(bloco.perfil);
 
   useEffect(() => {
@@ -54,7 +55,7 @@ export default function AppShell({
     });
   };
 
-  const props = { caminho, consulta, gere, admin, temBloco: blocos.length > 0 };
+  const props = { caminho, consulta, gere, secretariado, admin, temBloco: blocos.length > 0 };
 
   return (
     <div className="min-h-screen bg-background text-foreground" data-bloco={bloco ? (/sanfil/i.test(bloco.nome) ? 'sanfil' : 'coimbra') : undefined}>

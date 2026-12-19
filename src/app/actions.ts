@@ -173,6 +173,10 @@ async function confirmarMarcacao_(_: Resultado, f: FormData): Promise<Resultado>
   return correr((uid) => dom.confirmar(uid, inteiro(f, 'id'), texto(f, 'data'), texto(f, 'via')), ['/mapa', '/mapa/mensal', '/lista']);
 }
 
+async function guardarNotas_(agendamentoId: number, notas: string) {
+  return correr((uid) => dom.guardarNotas(uid, agendamentoId, notas), ['/mapa', '/mapa/mensal', '/lista']);
+}
+
 async function cancelarMarcacao_(agendamentoId: number, motivo: string, voltarLista = true) {
   if (!motivo.trim()) {
     return { erro: 'Indique o motivo do cancelamento.' };
@@ -394,6 +398,10 @@ export async function retirarMarcacao(...a: Parameters<typeof retirarMarcacao_>)
 
 export async function confirmarMarcacao(...a: Parameters<typeof confirmarMarcacao_>) {
   return sucesso(await confirmarMarcacao_(...a), 'Marcação confirmada.');
+}
+
+export async function guardarNotas(...a: Parameters<typeof guardarNotas_>) {
+  return sucesso(await guardarNotas_(...a), 'Notas guardadas.');
 }
 
 export async function cancelarMarcacao(...a: Parameters<typeof cancelarMarcacao_>) {

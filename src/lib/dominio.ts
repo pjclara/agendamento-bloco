@@ -414,6 +414,23 @@ export async function retirar(userId: number, agendamentoId: number) {
   await registarMarcacao(userId, a.ag.id, 'retirar', 'Marcação retirada pelo cirurgião');
 }
 
+/** A secretária (ou a coordenação) acrescenta uma nota à proposta do doente marcado. */
+export async function guardarNotas(userId: number, agendamentoId: number, notas: string) {
+  const a = await carregarAgendamento(agendamentoId);
+  await exige(userId, a.sessao.blocoId, ['secretariado', 'coordenacao']);
+
+  const nova = notas.trim() || null;
+
+  if (nova && nova.length > 2000) {
+    throw new ErroNegocio('A nota é demasiado longa.');
+  }
+
+  await db.transaction(async (tx) => {
+    await tx.update(propostas).set({ notas: nova }).where(eq(propostas.id, a.proposta.id));
+    await evento(tx, a.proposta.id, a.proposta.estado, a.proposta.estado, userId, 'Notas atualizadas');
+  });
+}
+
 export const MODOS_CONFIRMACAO = { telefone: 'Telefone', email: 'Email', mensagem: 'Mensagem' } as const;
 
 /** A secretária confirma com o doente, registando quando e por que meio. */
