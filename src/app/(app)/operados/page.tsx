@@ -29,7 +29,7 @@ export default async function Operados({ searchParams }: { searchParams: Promise
   }
 
   const [linhas, equipa, anestesistas, opcoes] = await Promise.all([listaOperados(bloco.id, de, ate), equipaDoBloco(bloco.id), anestesistasDoBloco(bloco.id), opcoesDoCatalogo()]);
-  const podeEditar = ['cirurgiao', 'coordenacao', 'secretariado', 'admin'].includes(bloco.perfil);
+  const podeEditar = bloco.perfil === 'admin';
   const diasComCirurgias = new Set(linhas.map((l) => l.data)).size;
   const media = diasComCirurgias ? (linhas.length / diasComCirurgias).toFixed(1).replace('.', ',') : '0';
   const cirurgioes = new Set(linhas.map((l) => l.cirurgiao).filter(Boolean)).size;

@@ -517,7 +517,7 @@ export default function ListaSessoes({
                                     Confirmar cirurgia
                                   </Button>
                                 )}
-                                {(decide || a.alteravel) && a.estado === 'operado' && (
+                                {perfil === 'admin' && a.estado === 'operado' && (
                                   <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer o registo da cirurgia" onClick={() => correr(() => desfazerCirurgia(a.id))}>
                                     <Undo2 />
                                     Desfazer

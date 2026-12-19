@@ -470,7 +470,7 @@ async function exigeGestaoDaCirurgia(userId: number, a: Awaited<ReturnType<typeo
 /** Corrige o registo de um doente já operado (intervenção e equipa), sem mexer no estado. */
 export async function editarCirurgia(userId: number, agendamentoId: number, d: CirurgiaRealizada) {
   const a = await carregarAgendamento(agendamentoId);
-  await exigeGestaoDaCirurgia(userId, a);
+  await exige(userId, a.sessao.blocoId, ['admin']);
 
   if (a.ag.estado !== 'operado') {
     throw new ErroNegocio('Só se editam doentes já registados como operados.');
@@ -573,7 +573,7 @@ export async function registarCirurgia(userId: number, agendamentoId: number, d:
 /** Desfaz o registo da cirurgia: a marcação volta a "confirmado" (se já tinha sido confirmada) ou "marcado". */
 export async function desfazerCirurgia(userId: number, agendamentoId: number) {
   const a = await carregarAgendamento(agendamentoId);
-  await exigeGestaoDaCirurgia(userId, a);
+  await exige(userId, a.sessao.blocoId, ['admin']);
 
   if (a.ag.estado !== 'operado') {
     throw new ErroNegocio('Só se desfaz o registo de doentes operados.');
