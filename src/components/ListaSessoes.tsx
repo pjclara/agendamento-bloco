@@ -529,7 +529,7 @@ export default function ListaSessoes({
                                     <span className="hidden 2xl:inline">Equipa</span>
                                   </Button>
                                 )}
-                                {a.estado !== 'operado' && a.editavel && <EditarProposta p={a.proposta} equipa={equipa} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
+                                {a.estado !== 'operado' && a.editavel && <EditarProposta comTexto p={a.proposta} equipa={equipa} origens={origens} prioridades={prioridades} opcoes={opcoes} />}
 
                                 {decide && a.estado === 'confirmado' && (
                                   <Button variant="ghost" size="sm" disabled={aEnviar} title="Desfazer a confirmação" onClick={() => correr(() => desconfirmarMarcacao(a.id))}>

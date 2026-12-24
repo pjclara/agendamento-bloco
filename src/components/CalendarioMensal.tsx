@@ -14,6 +14,7 @@ import { somarDias } from '@/lib/util';
 import CancelarMarcacao from './CancelarMarcacao';
 import NotasMarcacao from './NotasMarcacao';
 import ConfirmarMarcacao from './ConfirmarMarcacao';
+import EditarProposta, { type DadosProposta } from './EditarProposta';
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
@@ -33,7 +34,7 @@ export type SessaoDia = {
   doentes: number;
   duracaoSessaoMin: number;
   duracaoUsadaMin: number;
-  lista: { id: number; doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number; notas: string | null }[];
+  lista: { id: number; doente: string; processo: string; intervencao: string; estado: string; duracaoMin: number; notas: string | null; proposta: DadosProposta | null }[];
 };
 
 const extenso = (data: string) => new Date(data + 'T12:00:00').toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -48,6 +49,9 @@ export default function CalendarioMensal({
   blocoId,
   podeDecidir,
   soMapaMensal = false,
+  equipa,
+  prioridades,
+  opcoes,
 }: {
   sessoes: SessaoDia[];
   mes: string;
@@ -59,6 +63,9 @@ export default function CalendarioMensal({
   podeDecidir: boolean;
   /** secretariado: sem acesso à página Sessões */
   soMapaMensal?: boolean;
+  equipa: { id: number; nome: string }[];
+  prioridades: { id: number; nome: string }[];
+  opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
 }) {
   const [dia, setDia] = useState<string | null>(null);
   const [confirmarDe, setConfirmarDe] = useState<{ id: number; doente: string } | null>(null);
@@ -196,18 +203,21 @@ export default function CalendarioMensal({
                           </div>
                           {podeDecidir ? <NotasMarcacao key={`${d.id}-${d.notas ?? ''}`} id={d.id} notas={d.notas} /> : d.notas && <p className="mt-1 whitespace-pre-line text-xs">{d.notas}</p>}
                         </div>
-                        {podeDecidir && d.estado !== 'operado' && (
-                          <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                            {d.estado === 'marcado' && (
+                        {(podeDecidir || d.proposta) && d.estado !== 'operado' && (
+                          <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:flex-wrap sm:justify-end">
+                            {d.proposta && <EditarProposta comTexto p={d.proposta} equipa={equipa} origens={opcoes.origens} prioridades={prioridades} opcoes={opcoes} />}
+                            {podeDecidir && d.estado === 'marcado' && (
                               <Button variant="outline" size="sm" onClick={() => setConfirmarDe({ id: d.id, doente: d.doente })}>
                                 <Check />
                                 Confirmar
                               </Button>
                             )}
-                            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setCancelarDe({ id: d.id, doente: d.doente })}>
-                              <X />
-                              Cancelar
-                            </Button>
+                            {podeDecidir && (
+                              <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setCancelarDe({ id: d.id, doente: d.doente })}>
+                                <X />
+                                Cancelar
+                              </Button>
+                            )}
                           </div>
                         )}
                       </li>

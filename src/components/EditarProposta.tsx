@@ -1,7 +1,7 @@
 'use client';
 
 import { LoaderCircle, Pencil } from 'lucide-react';
-import { useActionState, useId, useState } from 'react';
+import { startTransition, useActionState, useId, useState } from 'react';
 import { editarProposta } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -13,7 +13,7 @@ import InputDitado from './InputDitado';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
-type Dados = {
+export type DadosProposta = {
   id: number;
   doente: string;
   processo: string;
@@ -34,12 +34,15 @@ export default function EditarProposta({
   origens,
   prioridades,
   opcoes,
+  comTexto = false,
 }: {
-  p: Dados;
+  p: DadosProposta;
   equipa: { id: number; nome: string }[];
   origens: string[];
   prioridades: { id: number; nome: string }[];
   opcoes: { patologias: string[]; intervencoes: string[]; origens: string[] };
+  /** mostra sempre o texto do botão, e não só em ecrãs muito largos */
+  comTexto?: boolean;
 }) {
   const [aberto, setAberto] = useState(false);
   const listaOrigens = useId();
@@ -61,7 +64,7 @@ export default function EditarProposta({
       <DialogTrigger asChild>
         <Button variant="ghost" size="sm" title="Editar proposta" aria-label={`Editar proposta de ${p.doente}`}>
           <Pencil />
-          <span className="hidden 2xl:inline">Editar</span>
+          <span className={comTexto ? undefined : 'hidden 2xl:inline'}>Editar</span>
         </Button>
       </DialogTrigger>
 
@@ -72,7 +75,15 @@ export default function EditarProposta({
         </DialogHeader>
 
         {aberto && (
-          <form action={acao} className="grid gap-4 p-5 pt-3 sm:grid-cols-2">
+          <form
+            onSubmit={(e) => {
+              // à mão, e não por action={…}, para o React não limpar os campos quando há um erro
+              e.preventDefault();
+              const dados = new FormData(e.currentTarget);
+              startTransition(() => acao(dados));
+            }}
+            className="grid gap-4 p-5 pt-3 sm:grid-cols-2"
+          >
             <input type="hidden" name="id" value={p.id} />
 
             <Field rotulo="Nome do doente">

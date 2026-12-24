@@ -1,6 +1,22 @@
 /** Erro com mensagem própria para o utilizador (permissões, regras de negócio). */
 export class ErroNegocio extends Error {}
 
+export type DoenteExistente = { id: number; nome: string; numeroProcesso: string };
+
+/** O n.º de processo já é de um doente com outro nome: pede confirmação antes de o reaproveitar. */
+export class ErroDoenteExistente extends ErroNegocio {
+  constructor(public doente: DoenteExistente) {
+    super('Confirme o doente: o n.º de processo já está registado com outro nome.');
+  }
+}
+
+/** Compara nomes sem ligar a maiúsculas, acentos nem espaços a mais. */
+export function mesmoNome(a: string, b: string): boolean {
+  const n = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+  return n(a) === n(b);
+}
+
 export const hoje = (): string =>
   new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' }); // AAAA-MM-DD
 

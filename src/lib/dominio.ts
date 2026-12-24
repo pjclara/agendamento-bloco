@@ -15,7 +15,7 @@ import {
 import { exige } from './acesso';
 import { registarAlteracao, registarMarcacao } from './registo';
 import { descreve, equipaIds, procurarModelos, procurarSessoes } from './conflitos';
-import { ErroNegocio, diaSemanaIso, hhmm, hoje, minutosEntre, somarDias } from './util';
+import { ErroDoenteExistente, ErroNegocio, diaSemanaIso, hhmm, hoje, mesmoNome, minutosEntre, somarDias } from './util';
 
 async function evento(tx: Tx, propostaId: number, de: string | null, para: string, userId: number, nota?: string) {
   await tx.insert(propostaEventos).values({ propostaId, estadoDe: de, estadoPara: para, userId, nota });
@@ -38,6 +38,8 @@ export type NovaProposta = {
   /** cirurgião e ajudante da proposta (a mesma equipa passa para o agendamento) */
   cirurgiaoId: number;
   ajudanteId: number | null;
+  /** id do doente já existente que o utilizador confirmou ser o mesmo, apesar do nome diferente */
+  doenteConfirmadoId?: number | null;
   /** se indicada, a proposta é logo agendada nesta sessão */
   sessaoId: number | null;
 };
@@ -97,6 +99,10 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
 
     await tx.insert(doentes).values({ nome: d.nome, numeroProcesso: d.numeroProcesso }).onConflictDoNothing();
     const [doente] = await tx.select().from(doentes).where(eq(doentes.numeroProcesso, d.numeroProcesso));
+
+    if (!mesmoNome(doente.nome, d.nome) && d.doenteConfirmadoId !== doente.id) {
+      throw new ErroDoenteExistente({ id: doente.id, nome: doente.nome, numeroProcesso: doente.numeroProcesso });
+    }
 
     const [p] = await tx
       .insert(propostas)

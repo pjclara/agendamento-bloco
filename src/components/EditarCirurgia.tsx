@@ -1,6 +1,7 @@
 'use client';
 
 import { LoaderCircle } from 'lucide-react';
+import { startTransition } from 'react';
 import { editarCirurgia } from '@/app/actions';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -30,7 +31,15 @@ function Formulario({ l, equipa, anestesistas, intervencoes, patologias, aoFecha
   );
 
   return (
-    <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-3">
+    <form
+      onSubmit={(e) => {
+        // à mão, e não por action={…}, para o React não limpar os campos quando há um erro
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        startTransition(() => enviar(dados));
+      }}
+      className="grid gap-4 p-5 pt-3 sm:grid-cols-3"
+    >
       <input type="hidden" name="id" value={l.id} />
 
       <Field rotulo="Nome do doente" className="sm:col-span-2">

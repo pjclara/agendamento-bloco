@@ -3,7 +3,7 @@ import Link from 'next/link';
 import CalendarioMensal from '@/components/CalendarioMensal';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
-import { dadosMes } from '@/lib/consultas';
+import { dadosMes, equipaDoBloco, listarPrioridades, opcoesDoCatalogo } from '@/lib/consultas';
 import { contexto } from '@/lib/contexto';
 import { hoje, segundaDaSemana, somarDias } from '@/lib/util';
 
@@ -21,7 +21,7 @@ function mesRelativo(mes: string, delta: number): string {
 
 export default async function MapaMensal({ searchParams }: { searchParams: Promise<{ bloco?: string; mes?: string }> }) {
   const sp = await searchParams;
-  const { bloco } = await contexto(sp.bloco);
+  const { user, bloco } = await contexto(sp.bloco);
 
   if (!bloco) {
     return null;
@@ -33,7 +33,12 @@ export default async function MapaMensal({ searchParams }: { searchParams: Promi
   const inicioGrelha = segundaDaSemana(primeiro);
   const semanas = Math.ceil((new Date(`${ultimo}T00:00:00Z`).getTime() - new Date(`${inicioGrelha}T00:00:00Z`).getTime()) / 86_400_000 / 7 + 1 / 7);
 
-  const sessoes = await dadosMes(bloco.id, inicioGrelha, somarDias(inicioGrelha, semanas * 7 - 1));
+  const [sessoes, equipa, prioridades, opcoes] = await Promise.all([
+    dadosMes(bloco.id, inicioGrelha, somarDias(inicioGrelha, semanas * 7 - 1), bloco.perfil, user.id),
+    equipaDoBloco(bloco.id),
+    listarPrioridades(),
+    opcoesDoCatalogo(),
+  ]);
   const doMesTodas = sessoes.filter((s) => s.data.startsWith(mes));
   const totalDoentes = doMesTodas.reduce((t, s) => t + s.doentes, 0);
   const hojeStr = hoje();
@@ -58,7 +63,7 @@ export default async function MapaMensal({ searchParams }: { searchParams: Promi
         </Button>
       </PageHeader>
 
-      <CalendarioMensal sessoes={sessoes} mes={mes} inicioGrelha={inicioGrelha} semanas={semanas} hoje={hojeStr} blocoId={bloco.id} podeDecidir={['admin', 'coordenacao', 'secretariado'].includes(bloco.perfil)} soMapaMensal={bloco.perfil === 'secretariado'} />
+      <CalendarioMensal sessoes={sessoes} mes={mes} inicioGrelha={inicioGrelha} semanas={semanas} hoje={hojeStr} blocoId={bloco.id} podeDecidir={['admin', 'coordenacao', 'secretariado'].includes(bloco.perfil)} soMapaMensal={bloco.perfil === 'secretariado'} equipa={equipa} prioridades={prioridades} opcoes={opcoes} />
     </>
   );
 }

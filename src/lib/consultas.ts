@@ -295,7 +295,7 @@ export async function avisosNaoLidos(userId: number) {
 export type SessaoMes = Awaited<ReturnType<typeof dadosMes>>[number];
 
 /** Sessões do bloco entre duas datas (AAAA-MM-DD), só com o resumo para o mapa mensal. */
-export async function dadosMes(blocoId: number, de: string, ate: string) {
+export async function dadosMes(blocoId: number, de: string, ate: string, perfil: Perfil, userId: number) {
   const cir = alias(users, 'cir');
 
   const linhas = await db
@@ -318,6 +318,14 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
           processo: doentes.numeroProcesso,
           intervencao: propostas.intervencao,
           notas: propostas.notas,
+          propostaId: propostas.id,
+          origem: propostas.origem,
+          patologia: propostas.patologia,
+          prioridadeId: propostas.prioridadeId,
+          duracaoEstimadaMin: propostas.duracaoEstimadaMin,
+          dataLimite: propostas.dataLimite,
+          cirurgiaoProposta: propostas.cirurgiaoId,
+          propAjudanteId: propostas.ajudanteId,
         })
         .from(agendamentos)
         .innerJoin(propostas, eq(propostas.id, agendamentos.propostaId))
@@ -325,6 +333,8 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
         .where(and(inArray(agendamentos.sessaoId, ids), ne(agendamentos.estado, 'cancelado')))
         .orderBy(asc(agendamentos.ordem))
     : [];
+
+  const gere = perfil === 'coordenacao' || perfil === 'admin';
 
   return linhas.map(({ s, cirurgiao }) => {
     const dela = marcacoes.filter((m) => m.sessaoId === s.id);
@@ -339,7 +349,33 @@ export async function dadosMes(blocoId: number, de: string, ate: string) {
       doentes: dela.length,
       duracaoSessaoMin: minutosEntre(s.inicio, s.fim),
       duracaoUsadaMin: dela.reduce((t, m) => t + m.duracaoMin, 0),
-      lista: dela.map((m) => ({ id: m.id, doente: m.doente, processo: m.processo, intervencao: m.intervencao, estado: m.estado, duracaoMin: m.duracaoMin, notas: m.notas })),
+      lista: dela.map((m) => ({
+        id: m.id,
+        doente: m.doente,
+        processo: m.processo,
+        intervencao: m.intervencao,
+        estado: m.estado,
+        duracaoMin: m.duracaoMin,
+        notas: m.notas,
+        // só vai preenchida se o utilizador puder editar este doente
+        proposta:
+          m.estado !== 'operado' && (gere || (perfil === 'cirurgiao' && m.cirurgiaoProposta === userId))
+            ? {
+                id: m.propostaId,
+                doente: m.doente,
+                processo: m.processo,
+                origem: m.origem,
+                patologia: m.patologia,
+                intervencao: m.intervencao,
+                prioridadeId: m.prioridadeId,
+                duracaoEstimadaMin: m.duracaoEstimadaMin,
+                notas: m.notas,
+                dataLimite: m.dataLimite,
+                cirurgiaoId: m.cirurgiaoProposta,
+                ajudanteId: m.propAjudanteId,
+              }
+            : null,
+      })),
     };
   });
 }

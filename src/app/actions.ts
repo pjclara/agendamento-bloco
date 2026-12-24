@@ -7,12 +7,12 @@ import { blocosDoUtilizador } from '@/lib/acesso';
 import { dadosMapa, type SessaoMapa } from '@/lib/consultas';
 import * as dom from '@/lib/dominio';
 import * as vs from '@/lib/versoes';
-import { ErroNegocio } from '@/lib/util';
+import { ErroDoenteExistente, ErroNegocio, type DoenteExistente } from '@/lib/util';
 import * as bl from '@/lib/blocos';
 import * as op from '@/lib/opcoes';
 import * as ut from '@/lib/utilizadores';
 
-export type Resultado = { erro?: string; info?: string; id?: number } | undefined;
+export type Resultado = { erro?: string; info?: string; id?: number; doenteExistente?: DoenteExistente } | undefined;
 
 const texto = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const inteiro = (f: FormData, k: string) => Number(f.get(k));
@@ -28,6 +28,10 @@ async function correr(op: (userId: number) => Promise<void>, caminhos: string[] 
   try {
     await op(u.id);
   } catch (e) {
+    if (e instanceof ErroDoenteExistente) {
+      return { erro: e.message, doenteExistente: e.doente };
+    }
+
     if (e instanceof ErroNegocio) {
       return { erro: e.message };
     }
@@ -80,6 +84,7 @@ export async function criarProposta(_: Resultado, f: FormData): Promise<Resultad
         cirurgiaoId: inteiro(f, 'cirurgiao_id'),
         ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
         sessaoId: inteiroOuNulo(f, 'sessao_id'),
+        doenteConfirmadoId: inteiroOuNulo(f, 'doente_confirmado_id'),
       });
     },
     ['/lista', '/mapa'],
