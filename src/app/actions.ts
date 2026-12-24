@@ -131,13 +131,14 @@ async function editarCirurgia_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr(
     (uid) =>
       dom.editarCirurgia(uid, inteiro(f, 'id'), {
+        doente: { nome: texto(f, 'nome'), numeroProcesso: texto(f, 'numero_processo') },
         patologias: f.getAll('patologia').map(String),
         intervencoes: f.getAll('intervencao').map(String),
         cirurgiaoId: inteiro(f, 'cirurgiao_id'),
         ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
         anestesistaId: inteiroOuNulo(f, 'anestesista_id'),
       }),
-    ['/mapa', '/lista', '/operados'],
+    ['/mapa', '/mapa/mensal', '/lista', '/operados'],
   );
 }
 
@@ -193,6 +194,7 @@ async function editarProposta_(_: Resultado, f: FormData): Promise<Resultado> {
   return correr(
     (uid) =>
       dom.editarProposta(uid, inteiro(f, 'id'), {
+        doente: { nome: texto(f, 'nome'), numeroProcesso: texto(f, 'numero_processo') },
         origem: texto(f, 'origem'),
         patologias: f.getAll('patologia').map(String),
         intervencoes: f.getAll('intervencao').map(String),
@@ -203,7 +205,7 @@ async function editarProposta_(_: Resultado, f: FormData): Promise<Resultado> {
         cirurgiaoId: inteiro(f, 'cirurgiao_id'),
         ajudanteId: inteiroOuNulo(f, 'ajudante_id'),
       }),
-    ['/lista', '/mapa'],
+    ['/lista', '/mapa', '/mapa/mensal', '/operados'],
   );
 }
 

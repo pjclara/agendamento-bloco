@@ -9,12 +9,14 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import InputDitado from './InputDitado';
 import MultiSelecao from './MultiSelecao';
 import { useToastEstado } from './Toast';
 
 type Dados = {
   id: number;
   doente: string;
+  processo: string;
   origem: string;
   patologia: string;
   intervencao: string;
@@ -72,6 +74,14 @@ export default function EditarProposta({
         {aberto && (
           <form action={acao} className="grid gap-4 p-5 pt-3 sm:grid-cols-2">
             <input type="hidden" name="id" value={p.id} />
+
+            <Field rotulo="Nome do doente">
+              <InputDitado modo="nome" name="nome" required autoComplete="off" defaultValue={p.doente} />
+            </Field>
+            <Field rotulo="N.º de processo">
+              <InputDitado modo="numero" name="numero_processo" required autoComplete="off" defaultValue={p.processo} />
+            </Field>
+            <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">O nome e o n.º de processo são corrigidos em todos os registos deste doente.</p>
 
             <Field rotulo="Origem">
               <Input name="origem" required value={origem} onChange={(e) => setOrigem(e.target.value)} list={listaOrigens} placeholder="Escolher ou escrever uma nova…" />

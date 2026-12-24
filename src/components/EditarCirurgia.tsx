@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Select } from '@/components/ui/select';
+import InputDitado from './InputDitado';
 import MultiSelecao from './MultiSelecao';
 import { useAcaoForm } from './useAcaoForm';
 import type { LinhaOperado } from './OperadosTabela';
@@ -32,6 +33,14 @@ function Formulario({ l, equipa, anestesistas, intervencoes, patologias, aoFecha
     <form action={enviar} className="grid gap-4 p-5 pt-3 sm:grid-cols-3">
       <input type="hidden" name="id" value={l.id} />
 
+      <Field rotulo="Nome do doente" className="sm:col-span-2">
+        <InputDitado modo="nome" name="nome" required autoComplete="off" defaultValue={l.doente} />
+      </Field>
+      <Field rotulo="N.º de processo">
+        <InputDitado modo="numero" name="numero_processo" required autoComplete="off" defaultValue={l.processo} />
+      </Field>
+      <p className="-mt-2 text-xs text-muted-foreground sm:col-span-3">O nome e o n.º de processo são corrigidos em todos os registos deste doente.</p>
+
       <div className="sm:col-span-3">
         <MultiSelecao nome="patologia" rotulo="Diagnóstico" opcoes={patologias} inicial={l.patologia.split('; ')} />
       </div>
@@ -57,7 +66,7 @@ function Formulario({ l, equipa, anestesistas, intervencoes, patologias, aoFecha
   );
 }
 
-/** Janela para corrigir a intervenção e a equipa de um doente já operado. */
+/** Janela para corrigir os dados, a intervenção e a equipa de um doente já operado. */
 export default function EditarCirurgia({
   alvo,
   equipa,
@@ -77,7 +86,7 @@ export default function EditarCirurgia({
     <Dialog open={!!alvo} onOpenChange={(a) => !a && aoFechar()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Editar cirurgia e diagnóstico</DialogTitle>
+          <DialogTitle>Editar doente e cirurgia</DialogTitle>
           <DialogDescription>{alvo?.doente}</DialogDescription>
         </DialogHeader>
         {alvo && <Formulario key={alvo.id} l={alvo} equipa={equipa} anestesistas={anestesistas} intervencoes={intervencoes} patologias={patologias} aoFechar={aoFechar} />}

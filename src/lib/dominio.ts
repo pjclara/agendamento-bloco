@@ -167,6 +167,40 @@ export async function criarProposta(userId: number, d: NovaProposta): Promise<nu
   return novaId;
 }
 
+export type DadosDoente = { nome: string; numeroProcesso: string };
+
+/**
+ * Corrige o nome e o n.º de processo do doente. A ficha é única, por isso a correção
+ * aparece em todas as propostas dele. Devolve a descrição da alteração, ou nulo se nada mudou.
+ */
+async function corrigirDoente(tx: Tx, doenteId: number, d: DadosDoente): Promise<string | null> {
+  const nome = d.nome.trim();
+  const numeroProcesso = d.numeroProcesso.trim();
+
+  if (!nome || !numeroProcesso) {
+    throw new ErroNegocio('Indique o nome e o n.º de processo do doente.');
+  }
+
+  const [atual] = await tx.select().from(doentes).where(eq(doentes.id, doenteId)).for('update');
+
+  if (atual.nome === nome && atual.numeroProcesso === numeroProcesso) {
+    return null;
+  }
+
+  const [outro] = await tx
+    .select({ id: doentes.id })
+    .from(doentes)
+    .where(and(eq(doentes.numeroProcesso, numeroProcesso), ne(doentes.id, doenteId)));
+
+  if (outro) {
+    throw new ErroNegocio('Já existe outro doente com esse n.º de processo.');
+  }
+
+  await tx.update(doentes).set({ nome, numeroProcesso }).where(eq(doentes.id, doenteId));
+
+  return `Dados do doente corrigidos: ${atual.nome} (proc. ${atual.numeroProcesso}) → ${nome} (proc. ${numeroProcesso})`;
+}
+
 /* ---------- Marcações ---------- */
 
 async function carregarSessao(id: number) {
@@ -468,7 +502,7 @@ async function exigeGestaoDaCirurgia(userId: number, a: Awaited<ReturnType<typeo
 }
 
 /** Corrige o registo de um doente já operado (intervenção e equipa), sem mexer no estado. */
-export async function editarCirurgia(userId: number, agendamentoId: number, d: CirurgiaRealizada) {
+export async function editarCirurgia(userId: number, agendamentoId: number, d: CirurgiaRealizada & { doente: DadosDoente }) {
   const a = await carregarAgendamento(agendamentoId);
   await exige(userId, a.sessao.blocoId, ['admin']);
 
@@ -499,6 +533,12 @@ export async function editarCirurgia(userId: number, agendamentoId: number, d: C
   }
 
   await db.transaction(async (tx) => {
+    const correcao = await corrigirDoente(tx, a.proposta.doenteId, d.doente);
+
+    if (correcao) {
+      await evento(tx, a.proposta.id, a.proposta.estado, a.proposta.estado, userId, correcao);
+    }
+
     await tx.update(propostas).set({ patologia: patologias.join('; ') }).where(eq(propostas.id, a.proposta.id));
     await tx.insert(opcoesClinicas).values(patologias.map((nome) => ({ tipo: 'patologia', nome }))).onConflictDoNothing();
     await tx
@@ -728,7 +768,7 @@ export async function removerDaLista(userId: number, propostaId: number, motivo:
 export type EdicaoProposta = Pick<NovaProposta, 'origem' | 'patologias' | 'intervencoes' | 'prioridadeId' | 'duracaoEstimadaMin' | 'notas' | 'dataLimite' | 'cirurgiaoId' | 'ajudanteId'>;
 
 /** Edita uma proposta em lista de espera ou já agendada. */
-export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta) {
+export async function editarProposta(userId: number, propostaId: number, d: EdicaoProposta & { doente: DadosDoente }) {
   const atual = await exigeGestaoDaProposta(userId, propostaId);
   await validarEquipaDoente(atual.blocoId, { cirurgiaoId: d.cirurgiaoId, ajudanteId: d.ajudanteId });
 
@@ -775,7 +815,9 @@ export async function editarProposta(userId: number, propostaId: number, d: Edic
       ])
       .onConflictDoNothing();
 
-    await evento(tx, propostaId, atual.estado, atual.estado, userId, 'Proposta editada');
+    const correcao = await corrigirDoente(tx, atual.doenteId, d.doente);
+
+    await evento(tx, propostaId, atual.estado, atual.estado, userId, correcao ? `Proposta editada. ${correcao}` : 'Proposta editada');
   });
 }
 

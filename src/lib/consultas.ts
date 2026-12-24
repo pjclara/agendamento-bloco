@@ -176,6 +176,7 @@ export async function dadosMapa(blocoId: number, de: string, ate: string, perfil
         proposta: {
           id: m.propostaId,
           doente: m.doente,
+          processo: m.processo,
           origem: m.origem,
           patologia: m.patologia,
           intervencao: m.intervencao,
